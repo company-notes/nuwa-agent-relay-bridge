@@ -1211,3 +1211,22 @@ test('a pending group message is withheld when the Bridge itself leaves the grou
   assert.equal(s.relay.submissions.length, 0);
   assert.equal(s.store.blocked, 1);
 });
+
+test('a person is recognizable across private and group conversations without confusing another person with the same name', async t =>
+{
+  const s = new Scenario(undefined, { mode: GroupMode.Open, approved_groups: [] });
+  t.after(() => s.close());
+
+  s.messaging.groups.set('company', ['company-line', 'employee', 'coworker']);
+  await s.request('owner-private', 'I am your manager');
+  await s.groupRequest('owner-group', 'company', 'employee', '@AI hello', true);
+  await s.groupRequest('other-group', 'company', 'coworker', '@AI hello', true);
+  await s.bridge.cycle();
+
+  const messages = s.relay.submissions.map(item => item.body);
+  assert.match(messages[0]!, /"sender":\{"id":"employee"/);
+  assert.match(messages[1]!, /"sender":\{"id":"employee"/);
+  assert.match(messages[2]!, /"sender":\{"id":"coworker"/);
+  assert.notEqual(s.relay.submissions[0]!.thread, s.relay.submissions[1]!.thread);
+  assert.equal(s.relay.submissions[1]!.thread, s.relay.submissions[2]!.thread);
+});
