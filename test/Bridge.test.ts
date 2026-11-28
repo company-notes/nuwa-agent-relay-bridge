@@ -1249,18 +1249,22 @@ test('a person is recognizable across private and group conversations without co
   s.messaging.names.set('coworker', 'Bear');
   s.messaging.names.set('company-line', '小媧');
   s.messaging.groupNames.set('company', '女媧資訊');
+
   await s.request('owner-private', 'I am your manager');
   await s.groupRequest('owner-group', 'company', 'employee', '@AI hello', true);
   await s.groupRequest('other-group', 'company', 'coworker', '@AI hello', true);
   await s.bridge.cycle();
 
   const messages = s.relay.submissions.map(item => item.body);
+
   assert.match(messages[0]!, /"sender":\{"id":"employee"/);
   assert.match(messages[1]!, /"sender":\{"id":"employee"/);
   assert.match(messages[2]!, /"sender":\{"id":"coworker","name":"Bear"/);
   assert.match(messages[0]!, /"sender":\{"id":"employee","name":"Bear"/);
+
   assert.match(messages[1]!, /"group":\{"id":"company","name":"女媧資訊","members":/);
   assert.match(messages[1]!, /"id":"company-line","name":"小媧"/);
+
   assert.notEqual(s.relay.submissions[0]!.thread, s.relay.submissions[1]!.thread);
   assert.equal(s.relay.submissions[1]!.thread, s.relay.submissions[2]!.thread);
 });
@@ -1274,13 +1278,16 @@ test('a rename and a lost response preserve the accepted sender and group snapsh
   s.messaging.names.set('employee', 'Bear');
   s.messaging.names.set('coworker', 'Colleague');
   s.messaging.groupNames.set('company', 'Company');
+
   await s.groupRequest('before-rename', 'company', 'employee', '@AI report', true);
+
   s.messaging.names.set('employee', 'New Bear');
   s.messaging.groupNames.set('company', 'New Company');
   s.restart();
 
   s.relay.failAfterAccept = true;
   await assert.rejects(s.bridge.cycle(), /lost response/);
+
   const original = s.relay.submissions[0]!;
   assert.match(original.body, /"sender":\{"id":"employee","name":"Bear"/);
   assert.match(original.body, /"group":\{"id":"company","name":"Company"/);
@@ -1304,6 +1311,7 @@ test('named group dialogue distinguishes same-name people and gives the assistan
 
   s.messaging.names.set('employee', 'Bear');
   s.messaging.names.set('coworker', 'Bear');
+
   const thread = await s.introduce();
   s.restart();
 
@@ -1311,13 +1319,16 @@ test('named group dialogue distinguishes same-name people and gives the assistan
   await s.bridge.cycle();
 
   const input = s.model.inputs[0]!;
+
   assert.match(input.history[0]!.speaker, /Bear/);
   assert.match(input.latest.speaker, /Bear/);
   assert.notEqual(input.history[0]!.speaker, input.latest.speaker);
+
   assert.ok(!JSON.stringify(input).includes('employee'));
   assert.ok(!JSON.stringify(input).includes('coworker'));
 
   const submission = s.relay.submissions[1]!;
+
   assert.equal(submission.thread, thread);
   assert.match(submission.body, /"speakers":\[/);
   assert.match(submission.body, /"id":"employee","name":"Bear"/);

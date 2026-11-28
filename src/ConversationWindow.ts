@@ -28,10 +28,12 @@ export class ConversationWindow
     const speakers = new Map<string, string>();
     const names = new Map(this.entries.filter(entry => entry.senderID && entry.senderName)
       .map(entry => [entry.senderID!, entry.senderName!]));
+
     if (senderName)
     {
       names.set(senderID, senderName);
     }
+
     const label = (id?: string): string =>
     {
       if (id === undefined)
@@ -53,6 +55,7 @@ export class ConversationWindow
     }));
 
     const input = { assistantName, history, latest: { speaker: label(senderID), text, time } };
+
     return { input, speakers: [...speakers].map(([id, speaker]) => ({ speaker, id,
       ...(names.has(id) ? { name: names.get(id) } : {}) })) };
   }

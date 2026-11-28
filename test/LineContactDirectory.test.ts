@@ -42,6 +42,7 @@ test('people in the same group need one batched lookup and are refreshed after a
 
   s.names.set('a', 'New Bear');
   s.now += 5 * 60 * 1000 + 1;
+
   assert.deepEqual(await s.directory.people(['a', 'b']), [{ id: 'a', name: 'New Bear' }, { id: 'b', name: 'Bear' }]);
 });
 

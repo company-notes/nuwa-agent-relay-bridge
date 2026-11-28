@@ -102,6 +102,7 @@ export class LineContactDirectory
       {
         const name = found.get(id);
         names.set(id, name);
+
         this.cache.delete(id);
         this.cache.set(id, { name, expires: now + LineContactDirectory.ttl });
       }

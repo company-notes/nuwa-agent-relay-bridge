@@ -2,7 +2,6 @@ import type { BaseClient } from '@evex-dev/linejs/base';
 
 import { BridgeError } from './BridgeError.js';
 import { Logger } from './Logger.js';
-
 import type { NativeGroup } from './Contracts.js';
 
 export type LINEGroup = NativeGroup;
