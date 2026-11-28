@@ -1,6 +1,6 @@
 import { BridgeError } from './BridgeError.js';
 import { Logger } from './Logger.js';
-import type { MessagingBackend } from './Contracts.js';
+import type { MessagingBackend, NativeGroup } from './Contracts.js';
 
 export enum GroupMode
 {
@@ -23,6 +23,7 @@ export interface GroupSettings
 export interface GroupMembership
 {
   memberCount: number;
+  group: NativeGroup;
 }
 
 export class GroupPolicy
@@ -67,13 +68,15 @@ export class GroupPolicy
       return undefined;
     }
 
-    const members = await this.backend.groupMembers(groupID);
+    const group = await this.backend.groupInfo(groupID);
 
-    if (!members)
+    if (!group || group.id !== groupID)
     {
       this.logger.info('/group/access/rejected', { reason: 'roster_unavailable' });
       return undefined;
     }
+
+    const members = group.memberIDs;
 
     if (!members.includes(this.accountID) || (senderID && !members.includes(senderID)))
     {
@@ -84,6 +87,6 @@ export class GroupPolicy
       return undefined;
     }
 
-    return { memberCount: new Set(members).size };
+    return { memberCount: new Set(members).size, group };
   }
 }

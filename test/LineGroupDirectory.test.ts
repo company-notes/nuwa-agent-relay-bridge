@@ -32,9 +32,9 @@ test('the administrator sees joined groups only and invited accounts cannot send
 
   assert.deepEqual(await directory.list(), [{ id: 'c-company', name: 'Company', memberIDs: ['bot', 'employee'] }]);
 
-  assert.deepEqual(await directory.members('c-company'), ['bot', 'employee']);
-  assert.equal(await directory.members('c-invited'), undefined);
-  assert.equal(await directory.members('c-missing'), undefined);
+  assert.deepEqual(await directory.info('c-company'), { id: 'c-company', name: 'Company', memberIDs: ['bot', 'employee'] });
+  assert.equal(await directory.info('c-invited'), undefined);
+  assert.equal(await directory.info('c-missing'), undefined);
 });
 
 test('a joined group with a numeric or omitted default group enum still provides a verified roster', async () =>
@@ -55,7 +55,7 @@ test('a joined group with a numeric or omitted default group enum still provides
     } as unknown as BaseClient;
     const directory = new LineGroupDirectory(base);
 
-    assert.deepEqual(await directory.members('c-company'), ['bot', 'employee']);
+    assert.deepEqual(await directory.info('c-company'), { id: 'c-company', name: 'Company', memberIDs: ['bot', 'employee'] });
     assert.deepEqual((await directory.list()).map(group => group.id), ['c-company']);
   }
 });
@@ -80,15 +80,15 @@ test('group roster reads request the complete member response and reject private
   } as unknown as BaseClient;
   const directory = new LineGroupDirectory(base);
 
-  assert.deepEqual(await directory.members('c-company'), ['bot', 'employee']);
+  assert.deepEqual(await directory.info('c-company'), { id: 'c-company', name: 'Company', memberIDs: ['bot', 'employee'] });
 
   chat.chatMid = 'u-private';
-  assert.equal(await directory.members('u-private'), undefined);
-  assert.equal(await directory.members('c-company'), undefined);
+  assert.equal(await directory.info('u-private'), undefined);
+  assert.equal(await directory.info('c-company'), undefined);
 
   chat.chatMid = 'c-company';
   chat.extra.groupExtra.memberMids.delete('bot');
-  assert.equal(await directory.members('c-company'), undefined);
+  assert.equal(await directory.info('c-company'), undefined);
 });
 
 test('a joined group with contradictory chat type still uses its group ID and explicit roster', async () =>
@@ -107,7 +107,7 @@ test('a joined group with contradictory chat type still uses its group ID and ex
   } as unknown as BaseClient;
   const directory = new LineGroupDirectory(base);
 
-  assert.deepEqual(await directory.members('c-company'), ['bot', 'employee']);
+  assert.deepEqual(await directory.info('c-company'), { id: 'c-company', name: 'Company', memberIDs: ['bot', 'employee'] });
   assert.deepEqual((await directory.list()).map(group => group.id), ['c-company']);
 });
 
@@ -126,6 +126,6 @@ test('a former member or a pending invitation cannot authorize a group even with
   } as unknown as BaseClient;
   const directory = new LineGroupDirectory(base);
 
-  assert.equal(await directory.members('c-company'), undefined);
+  assert.equal(await directory.info('c-company'), undefined);
   assert.deepEqual(await directory.list(), []);
 });

@@ -2,13 +2,9 @@ import type { BaseClient } from '@evex-dev/linejs/base';
 
 import { BridgeError } from './BridgeError.js';
 import { Logger } from './Logger.js';
+import type { NativeGroup } from './Contracts.js';
 
-export interface LINEGroup
-{
-  id: string;
-  name: string;
-  memberIDs: string[];
-}
+export type LINEGroup = NativeGroup;
 
 export class LineGroupDirectory
 {
@@ -94,7 +90,7 @@ export class LineGroupDirectory
     return ids.filter(id => id.startsWith('c'));
   }
 
-  async members(groupID: string): Promise<string[] | undefined>
+  async info(groupID: string): Promise<NativeGroup | undefined>
   {
     const joined = await this.joinedIDs();
 
@@ -112,7 +108,7 @@ export class LineGroupDirectory
       return undefined;
     }
 
-    return this.parse(chat)?.memberIDs;
+    return this.parse(chat);
   }
 
   async list(): Promise<LINEGroup[]>

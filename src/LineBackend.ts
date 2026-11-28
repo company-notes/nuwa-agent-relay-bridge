@@ -2,7 +2,7 @@ import { BridgeError } from './BridgeError.js';
 import { Client } from '@evex-dev/linejs';
 import { BaseClient } from '@evex-dev/linejs/base';
 
-import type { MessagingBackend, NativeMessage } from './Contracts.js';
+import type { MessagingBackend, NativeMessage, NativePerson, NativeGroup } from './Contracts.js';
 import { ConversationAddress } from './ConversationAddress.js';
 import { LineGroupDirectory, type LINEGroup } from './LineGroupDirectory.js';
 import { LineStorage } from './LineStorage.js';
@@ -109,10 +109,16 @@ export class LineBackend implements MessagingBackend
     return this.groups.list();
   }
 
-  async groupMembers(groupID: string): Promise<string[] | undefined>
+  async groupInfo(groupID: string): Promise<NativeGroup | undefined>
   {
     this.assertHealthy();
-    return this.groups.members(groupID);
+    return this.groups.info(groupID);
+  }
+
+  async people(ids: string[]): Promise<NativePerson[]>
+  {
+    this.assertHealthy();
+    return this.contacts.people(ids);
   }
 
   listen(receive: (message: NativeMessage) => Promise<void>, onError: (error: unknown) => void): void

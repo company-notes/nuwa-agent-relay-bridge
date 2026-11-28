@@ -3,6 +3,7 @@ import type { ConversationTurn, DecisionInput } from './ConversationDecision.js'
 export interface WindowEntry
 {
   senderID?: string;
+  senderName?: string;
   text: string;
   time: number;
 }
@@ -21,9 +22,18 @@ export class ConversationWindow
       ? text : text.slice(0, ConversationWindow.maxText) + ' [truncated]';
   }
 
-  snapshot(assistantName: string, senderID: string, text: string, time: number): DecisionInput
+  snapshot(assistantName: string, senderID: string, text: string, time: number, senderName?: string):
+    { input: DecisionInput; speakers: { speaker: string; id: string; name?: string }[] }
   {
     const speakers = new Map<string, string>();
+    const names = new Map(this.entries.filter(entry => entry.senderID && entry.senderName)
+      .map(entry => [entry.senderID!, entry.senderName!]));
+
+    if (senderName)
+    {
+      names.set(senderID, senderName);
+    }
+
     const label = (id?: string): string =>
     {
       if (id === undefined)
@@ -33,7 +43,8 @@ export class ConversationWindow
 
       if (!speakers.has(id))
       {
-        speakers.set(id, 'Human ' + (speakers.size + 1));
+        const name = names.get(id);
+        speakers.set(id, 'Human ' + (speakers.size + 1) + (name ? ' (' + JSON.stringify(name) + ')' : ''));
       }
 
       return speakers.get(id)!;
@@ -43,7 +54,10 @@ export class ConversationWindow
       speaker: label(entry.senderID), text: entry.text, time: entry.time,
     }));
 
-    return { assistantName, history, latest: { speaker: label(senderID), text, time } };
+    const input = { assistantName, history, latest: { speaker: label(senderID), text, time } };
+
+    return { input, speakers: [...speakers].map(([id, speaker]) => ({ speaker, id,
+      ...(names.has(id) ? { name: names.get(id) } : {}) })) };
   }
 
   get hasAssistant(): boolean

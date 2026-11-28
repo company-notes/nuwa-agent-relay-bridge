@@ -83,7 +83,7 @@ export class GroupActivationPolicy
     this.history.prune(now);
 
     const window = direct ? undefined : this.history.window(groupID, message.messageID);
-    this.history.append(groupID, message.messageID, message.body, now, message.senderID);
+    this.history.append(groupID, message.messageID, message.body, now, message.senderID, message.identity?.sender.name);
 
     if (!window)
     {
@@ -110,7 +110,7 @@ export class GroupActivationPolicy
       return this.skip(message, 'no_assistant_context');
     }
 
-    const input = window.snapshot(name, message.senderID, message.body, now);
+    const { input, speakers } = window.snapshot(name, message.senderID, message.body, now, message.identity?.sender.name);
     const start = this.clock();
 
     try
@@ -133,7 +133,7 @@ export class GroupActivationPolicy
         return undefined;
       }
 
-      return { context: JSON.stringify({ history: input.history, currentSpeaker: input.latest.speaker, currentTime: input.latest.time }) };
+      return { context: JSON.stringify({ history: input.history, speakers, currentSpeaker: input.latest.speaker, currentTime: input.latest.time }) };
     }
     catch (error)
     {

@@ -11,7 +11,7 @@ export class ConversationHistory
     this.database.exec(`
       CREATE TABLE IF NOT EXISTS group_dialogue (
         sequence INTEGER PRIMARY KEY, group_id TEXT NOT NULL,
-        generation INTEGER NOT NULL, native_id TEXT NOT NULL, sender_id TEXT,
+        generation INTEGER NOT NULL, native_id TEXT NOT NULL, sender_id TEXT, sender_name TEXT,
         text TEXT NOT NULL, observed_at INTEGER NOT NULL,
         UNIQUE (generation, group_id, native_id)
       );
@@ -24,6 +24,11 @@ export class ConversationHistory
     if (columns.some(column => column.name === 'audience'))
     {
       this.database.exec('ALTER TABLE group_dialogue DROP COLUMN audience');
+    }
+
+    if (!columns.some(column => column.name === 'sender_name'))
+    {
+      this.database.exec('ALTER TABLE group_dialogue ADD COLUMN sender_name TEXT');
     }
 
     this.database.prepare('DELETE FROM group_dialogue WHERE generation <> ?').run(this.generation);
@@ -52,24 +57,25 @@ export class ConversationHistory
   window(groupID: string, nativeID: string): ConversationWindow
   {
     const entries = this.database.prepare(`
-      SELECT sender_id AS senderID, text, observed_at AS time FROM group_dialogue
+      SELECT sender_id AS senderID, sender_name AS senderName, text, observed_at AS time FROM group_dialogue
       WHERE generation = ? AND group_id = ? AND native_id <> ?
       ORDER BY sequence DESC LIMIT ?
     `).all(this.generation, groupID, nativeID, ConversationWindow.maxTurns).reverse().map(row => ({
       text: String(row.text), time: Number(row.time),
       ...(row.senderID === null ? {} : { senderID: String(row.senderID) }),
+      ...(row.senderName === null ? {} : { senderName: String(row.senderName) }),
     } satisfies WindowEntry));
 
     return new ConversationWindow(entries);
   }
 
-  append(groupID: string, nativeID: string, text: string, time: number, senderID?: string): void
+  append(groupID: string, nativeID: string, text: string, time: number, senderID?: string, senderName?: string): void
   {
     this.database.prepare(`
       INSERT OR IGNORE INTO group_dialogue
-        (group_id, generation, native_id, sender_id, text, observed_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(groupID, this.generation, nativeID, senderID ?? null, ConversationWindow.boundedText(text), time);
+        (group_id, generation, native_id, sender_id, sender_name, text, observed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(groupID, this.generation, nativeID, senderID ?? null, senderName ?? null, ConversationWindow.boundedText(text), time);
 
     this.database.prepare(`
       DELETE FROM group_dialogue WHERE group_id = ? AND sequence NOT IN

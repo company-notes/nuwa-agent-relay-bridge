@@ -1,9 +1,29 @@
+export interface NativePerson
+{
+  id: string;
+  name?: string;
+}
+
+export interface NativeGroup
+{
+  id: string;
+  name: string;
+  memberIDs: string[];
+}
+
+export interface NativeIdentity
+{
+  sender: NativePerson;
+  group?: { id: string; name: string; members: NativePerson[] };
+}
+
 export interface NativeMessage
 {
   messageID: string;
   conversationID: string;
   senderID: string;
   body: string;
+  identity?: NativeIdentity;
   replyToID?: string;
   mentionsAccount?: boolean;
   mentionsOther?: boolean;
@@ -46,5 +66,6 @@ export interface MessagingBackend
 {
   send(conversationID: string, body: string): Promise<string>;
   isFriend(senderID: string): Promise<boolean>;
-  groupMembers(groupID: string): Promise<string[] | undefined>;
+  groupInfo(groupID: string): Promise<NativeGroup | undefined>;
+  people(ids: string[]): Promise<NativePerson[]>;
 }
