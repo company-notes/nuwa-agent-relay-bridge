@@ -30,6 +30,8 @@ Use real SQLite databases in temporary directories for automated tests. Controll
 
 ## Natural group conversation
 
+Verify the configuration command displays current group selections, preserves all saved settings on Enter (including temporarily unlisted groups), replaces the selection only with explicit group numbers, and disables all only after explicit zero and confirmation. Invalid or declined selections leave the previous settings intact.
+
 Exercise a multi-member group with natural conversation enabled with a real assistant introduction, natural follow-up, unrelated human conversation, direct name, explicit mentions of other members, duplicate events and a native mention during model failure. Verify distinct group and assistant-generation isolation, continuation across roster changes, seven-day expiry and startup deletion, bounded text, thirty-turn history, multi-hour and next-day follow-ups after restart, intervening human conversation and timestamp propagation, named local speaker labels with distinct IDs mapped only in accepted Relay context, cooldown recovery, persisted snapshot retry and feature disablement before submission. Upgrade an existing roster-based configuration and SQLite schema; preserve the original thread, pending submission identity, exact transmitted body and retained dialogue, then continue with new members. Exercise the authenticated Workers AI HTTP contract, including malformed probabilities and non-success responses. Synthetic live-provider evaluation uses representative Traditional Chinese dialogue and measures actual probabilities and latency without private production conversations; it supplements the deterministic automated scenarios. Validate real LINE behavior separately.
 
 ## Additional live acceptance

@@ -97,7 +97,7 @@ export CLOUDFLARE_API_TOKEN
 ./nuwa-bridge-linux-arm64.run conversation
 ```
 
-Select the group numbers, enter the assistant's visible chat name (for example `小媧`), and confirm the selected feature settings. An empty selection disables the feature.
+The list marks currently enabled groups with `[x]` and disabled groups with `[ ]`. Enter the complete comma-separated selection (for example `1,2`) to replace the existing selection, enter the assistant's visible chat name (for example `小媧`), and confirm. Press Enter at the selection prompt to retain all existing settings, including previously enabled groups not currently listed. Enter `0` and confirm to disable all natural conversation groups. Deselected groups lose their rolling dialogue window.
 
 Start the Bridge from the same environment. For the supplied systemd unit, place the two credential assignments in a private, mode-0600 `~/.config/nuwa-agent-relay-bridge/decision.env` file, reload the unit and start the service. For a custom service data directory, set its EnvironmentFile accordingly. Use a locally trusted editor; never put the token in Git, terminal history or logs.
 
