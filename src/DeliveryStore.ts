@@ -2,7 +2,7 @@ import { BridgeError } from './BridgeError.js';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { BridgeBinding, NativeMessage, RelayMessage, RelaySubmission } from './Contracts.js';
+import type { BridgeBinding, NativeMessage, NativeIdentity, RelayMessage, RelaySubmission } from './Contracts.js';
 import { AssistantBinding } from './AssistantBinding.js';
 import { ConversationHistory } from './ConversationHistory.js';
 
@@ -59,6 +59,9 @@ export class DeliveryStore
       );
       CREATE TABLE IF NOT EXISTS inbound_artifacts (
         message_id TEXT PRIMARY KEY, links TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS inbound_identity (
+        message_id TEXT PRIMARY KEY, identity TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS inbound_context (
         message_id TEXT PRIMARY KEY, context TEXT NOT NULL
@@ -157,6 +160,12 @@ export class DeliveryStore
 
       accepted = Number(result.changes) === 1;
 
+      if (accepted && message.identity)
+      {
+        this.database.prepare('INSERT INTO inbound_identity VALUES (?, ?)')
+          .run(message.messageID, JSON.stringify(message.identity));
+      }
+
       if (accepted && context !== undefined)
       {
         this.database.prepare('INSERT INTO inbound_context VALUES (?, ?)').run(message.messageID, context);
@@ -177,14 +186,16 @@ export class DeliveryStore
     return this.database.prepare(`
       SELECT i.message_id AS messageID, i.conversation_id AS conversationID, i.sender_id AS senderID,
              i.body, i.reply_to_id AS replyToID, i.submission_id AS submissionID, a.links,
-             c.context
+             c.context, n.identity
       FROM inbound i LEFT JOIN inbound_artifacts a ON a.message_id = i.message_id
       LEFT JOIN inbound_context c ON c.message_id = i.message_id
+      LEFT JOIN inbound_identity n ON n.message_id = i.message_id
       WHERE i.state = ? ORDER BY i.rowid
     `).all(DeliveryState.Pending).map(row => ({
       messageID: String(row.messageID), conversationID: String(row.conversationID),
       senderID: String(row.senderID), body: String(row.body), submissionID: String(row.submissionID),
       ...(row.context === null ? {} : { context: String(row.context) }),
+      ...(row.identity === null ? {} : { identity: JSON.parse(String(row.identity)) as NativeIdentity }),
       artifactLinks: row.links === null ? [] : JSON.parse(String(row.links)) as string[],
       ...(row.replyToID === null ? {} : { replyToID: String(row.replyToID) }),
     }));
@@ -239,7 +250,7 @@ export class DeliveryStore
 
   private recordDiscarded(message: NativeMessage, state: DeliveryState): void
   {
-    this.recordInbound({ ...message, body: '', replyToID: undefined, artifactLinks: [] }, state);
+    this.recordInbound({ ...message, body: '', identity: undefined, replyToID: undefined, artifactLinks: [] }, state);
   }
 
   recordSubmission(message: InboundRecord, result: RelaySubmission): void

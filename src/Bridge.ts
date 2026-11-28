@@ -7,11 +7,13 @@ import { ConversationAddress } from './ConversationAddress.js';
 import { GroupPolicy } from './GroupPolicy.js';
 import { Logger } from './Logger.js';
 import { GroupActivationPolicy } from './GroupActivationPolicy.js';
+import { ParticipantIdentity } from './ParticipantIdentity.js';
 
 export class Bridge
 {
   private busy = false;
   private readonly router: ConversationRouter;
+  private readonly participants: ParticipantIdentity;
   private readonly logger = new Logger('bridge');
 
   constructor(
@@ -25,6 +27,7 @@ export class Bridge
   )
   {
     this.router = new ConversationRouter(store);
+    this.participants = new ParticipantIdentity(backend);
   }
 
   async receive(message: NativeMessage): Promise<boolean>
@@ -77,6 +80,7 @@ export class Bridge
         return false;
       }
 
+      message = { ...message, identity: await this.participants.resolve(message.senderID, membership.group) };
       const activation = await this.activation.activate(groupID, membership, message, addressed);
 
       if (!activation)
@@ -90,6 +94,11 @@ export class Bridge
     else if (message.senderID !== message.conversationID || !this.policy.accepts(message.senderID))
     {
       return false;
+    }
+
+    if (groupID === undefined)
+    {
+      message = { ...message, identity: await this.participants.resolve(message.senderID) };
     }
 
     if (this.store.accept(message, context))
