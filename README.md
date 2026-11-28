@@ -54,6 +54,8 @@ The private access policy is Open, Friends or Allowlist. Group access is indepen
 
 An ordinary follow-up continues the active Relay Thread, a quote selects its original thread, and `/new <message>` starts a new topic. A group is identified by its native Group ID. Members may join or leave without resetting the conversation, changing its Relay Thread, or repeating setup. Replies return to the original group while the Bridge is still a member. Use the stopped service's `assistant` command to change its designated recipient; the new assistant starts fresh Relay Threads while the prior communication history remains available.
 
+Each private or group message carries its sender's native ID and available display name; group messages also identify the group and its current members. The assistant can learn people and relationships through ordinary conversations, independent of display-name changes and without merging chat routes.
+
 Relay history is available to authorized participants. The receiving AI platform manages its own native conversation context; verify context and tool-permission isolation across users and groups before sensitive business use.
 
 ## Deployment and documentation
