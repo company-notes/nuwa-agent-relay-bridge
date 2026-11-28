@@ -9,7 +9,7 @@ import { Bridge } from '../src/Bridge.js';
 import { GroupMode, GroupPolicy, type GroupSettings } from '../src/GroupPolicy.js';
 import { ConversationAddress } from '../src/ConversationAddress.js';
 import { AccessMode, AccessPolicy, type AccessSettings } from '../src/AccessPolicy.js';
-import type { BridgeBinding, MessagingBackend, NativeMessage, RelayClient, RelayMessage, RelaySubmission } from '../src/Contracts.js';
+import type { BridgeBinding, MessagingBackend, NativeMessage, NativePerson, NativeGroup, RelayClient, RelayMessage, RelaySubmission } from '../src/Contracts.js';
 import { DeliveryStore } from '../src/DeliveryStore.js';
 import { GroupActivationPolicy, type ConversationSettings } from '../src/GroupActivationPolicy.js';
 import type { ConversationDecision, DecisionInput } from '../src/ConversationDecision.js';
@@ -75,9 +75,18 @@ class ControlledMessaging implements MessagingBackend
   friendChecks = 0;
   readonly groups = new Map<string, string[]>();
 
-  async groupMembers(groupID: string): Promise<string[] | undefined>
+  readonly names = new Map<string, string>();
+  readonly groupNames = new Map<string, string>();
+
+  async groupInfo(groupID: string): Promise<NativeGroup | undefined>
   {
-    return this.groups.get(groupID);
+    const memberIDs = this.groups.get(groupID);
+    return memberIDs ? { id: groupID, name: this.groupNames.get(groupID) ?? groupID, memberIDs } : undefined;
+  }
+
+  async people(ids: string[]): Promise<NativePerson[]>
+  {
+    return ids.map(id => ({ id, ...(this.names.has(id) ? { name: this.names.get(id) } : {}) }));
   }
 
   async isFriend(senderID: string): Promise<boolean>
@@ -474,7 +483,7 @@ test('company group members mention the assistant and quote its reply without mi
   const project = s.relay.submissions[2]!.thread;
 
   assert.equal(new Set([company, privateThread, project]).size, 3);
-  assert.match(s.relay.submissions[0]!.body, /LINE group message; sender ID: coworker/);
+  assert.match(s.relay.submissions[0]!.body, /"sender":\{"id":"coworker"/);
   s.restart();
 
   s.answer(company, 'group-answer');
@@ -910,7 +919,7 @@ test('a model outage keeps native mentions and private chats working without for
   assert.equal(s.model.inputs.length, 1);
   assert.equal(s.relay.submissions.length, 3);
   assert.match(s.relay.submissions[1]!.body, /@All 報告/);
-  assert.equal(s.relay.submissions[2]!.body, 'Private question');
+  assert.match(s.relay.submissions[2]!.body, /\[Current LINE message\]\nPrivate question$/);
 });
 
 test('revoked natural-conversation approval blocks a persisted contextual request before Relay submission', async t =>
@@ -1218,6 +1227,10 @@ test('a person is recognizable across private and group conversations without co
   t.after(() => s.close());
 
   s.messaging.groups.set('company', ['company-line', 'employee', 'coworker']);
+  s.messaging.names.set('employee', 'Bear');
+  s.messaging.names.set('coworker', 'Bear');
+  s.messaging.names.set('company-line', '小媧');
+  s.messaging.groupNames.set('company', '女媧資訊');
   await s.request('owner-private', 'I am your manager');
   await s.groupRequest('owner-group', 'company', 'employee', '@AI hello', true);
   await s.groupRequest('other-group', 'company', 'coworker', '@AI hello', true);
@@ -1226,7 +1239,81 @@ test('a person is recognizable across private and group conversations without co
   const messages = s.relay.submissions.map(item => item.body);
   assert.match(messages[0]!, /"sender":\{"id":"employee"/);
   assert.match(messages[1]!, /"sender":\{"id":"employee"/);
-  assert.match(messages[2]!, /"sender":\{"id":"coworker"/);
+  assert.match(messages[2]!, /"sender":\{"id":"coworker","name":"Bear"/);
+  assert.match(messages[0]!, /"sender":\{"id":"employee","name":"Bear"/);
+  assert.match(messages[1]!, /"group":\{"id":"company","name":"女媧資訊","members":/);
+  assert.match(messages[1]!, /"id":"company-line","name":"小媧"/);
   assert.notEqual(s.relay.submissions[0]!.thread, s.relay.submissions[1]!.thread);
   assert.equal(s.relay.submissions[1]!.thread, s.relay.submissions[2]!.thread);
+});
+
+test('a rename and a lost response preserve the accepted sender and group snapshot while subsequent messages use the new name', async t =>
+{
+  const s = new Scenario(undefined, { mode: GroupMode.Open, approved_groups: [] });
+  t.after(() => s.close());
+
+  s.messaging.groups.set('company', ['company-line', 'employee', 'coworker']);
+  s.messaging.names.set('employee', 'Bear');
+  s.messaging.names.set('coworker', 'Colleague');
+  s.messaging.groupNames.set('company', 'Company');
+  await s.groupRequest('before-rename', 'company', 'employee', '@AI report', true);
+  s.messaging.names.set('employee', 'New Bear');
+  s.messaging.groupNames.set('company', 'New Company');
+  s.restart();
+
+  s.relay.failAfterAccept = true;
+  await assert.rejects(s.bridge.cycle(), /lost response/);
+  const original = s.relay.submissions[0]!;
+  assert.match(original.body, /"sender":\{"id":"employee","name":"Bear"/);
+  assert.match(original.body, /"group":\{"id":"company","name":"Company"/);
+
+  s.restart();
+  await s.bridge.cycle();
+  assert.equal(s.relay.submissions.length, 1);
+  assert.deepEqual(s.relay.submissions[0], original);
+
+  await s.groupRequest('after-rename', 'company', 'employee', '@AI update', true);
+  await s.bridge.cycle();
+  assert.match(s.relay.submissions[1]!.body, /"sender":\{"id":"employee","name":"New Bear"/);
+  assert.match(s.relay.submissions[1]!.body, /"group":\{"id":"company","name":"New Company"/);
+  assert.equal(s.relay.submissions[1]!.thread, original.thread);
+});
+
+test('named group dialogue distinguishes same-name people and gives the assistant stable speaker IDs without exposing them to the classifier', async t =>
+{
+  const s = new NaturalConversationScenario();
+  t.after(() => s.close());
+
+  s.messaging.names.set('employee', 'Bear');
+  s.messaging.names.set('coworker', 'Bear');
+  const thread = await s.introduce();
+  s.restart();
+
+  await s.groupRequest('named-followup', 'company', 'coworker', '妳也想吃飯嗎？');
+  await s.bridge.cycle();
+
+  const input = s.model.inputs[0]!;
+  assert.match(input.history[0]!.speaker, /Bear/);
+  assert.match(input.latest.speaker, /Bear/);
+  assert.notEqual(input.history[0]!.speaker, input.latest.speaker);
+  assert.ok(!JSON.stringify(input).includes('employee'));
+  assert.ok(!JSON.stringify(input).includes('coworker'));
+
+  const submission = s.relay.submissions[1]!;
+  assert.equal(submission.thread, thread);
+  assert.match(submission.body, /"speakers":\[/);
+  assert.match(submission.body, /"id":"employee","name":"Bear"/);
+  assert.match(submission.body, /"id":"coworker","name":"Bear"/);
+});
+
+test('an unavailable display name does not prevent a person from contacting the assistant', async t =>
+{
+  const s = new Scenario();
+  t.after(() => s.close());
+
+  await s.request('unknown-name', 'Hello');
+  await s.bridge.cycle();
+
+  assert.match(s.relay.submissions[0]!.body, /"sender":\{"id":"employee"\}/);
+  assert.match(s.relay.submissions[0]!.body, /\[Current LINE message\]\nHello$/);
 });
