@@ -21,10 +21,12 @@ export class ConversationSetup
     groups.forEach((group, index) =>
     {
       const checked = enabled.has(group.id);
+
       if (checked)
       {
         numbers.push(index + 1);
       }
+
       console.log(`${index + 1}. [${checked ? 'x' : ' '}] ${group.name} (${group.memberIDs.length} members)`);
     });
 
@@ -38,6 +40,7 @@ export class ConversationSetup
 
     console.log('Enter all group numbers to enable, separated by commas (replaces the current selection).');
     console.log('Press Enter to keep current settings. Enter 0 to disable all.');
+
     const selection = (await this.input.question(`Selection [${current}]: `)).trim();
 
     if (!selection)

@@ -21,6 +21,7 @@ class SetupScenario
     {
       this.prompts.push(prompt);
       assert.ok(this.answers.length, 'Unexpected question: ' + prompt);
+
       return this.answers.shift()!;
     },
   } as unknown as Interface;
@@ -39,6 +40,7 @@ test('opening natural conversation settings displays enabled groups and Enter ke
   assert.equal(s.prompts.length, 1);
 
   const lines = output.mock.calls.map(call => call.arguments.join(' ')).join('\n');
+
   assert.match(lines, /1\. \[x\] Company/);
   assert.match(lines, /2\. \[ \] Test group/);
   assert.match(lines, /Currently enabled: 1/);
@@ -83,6 +85,7 @@ test('declining disablement or entering a mixed zero selection does not replace 
 test('Enter on first setup leaves the feature disabled and preserves an existing selection even when a group is not listed', async () =>
 {
   const initial = new SetupScenario(['']);
+
   assert.equal(await initial.setup.select(), undefined);
 
   const previous = { assistant_name: '小媧', approved_groups: [{ id: 'unlisted' }] };

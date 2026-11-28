@@ -7,6 +7,7 @@ export class Selection
   static async choose<T>(input: Interface, items: T[], prompt: string): Promise<T[]>
   {
     const selection = (await input.question(prompt)).trim();
+
     return this.parse(items, selection);
   }
 
