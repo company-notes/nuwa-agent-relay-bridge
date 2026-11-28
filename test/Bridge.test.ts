@@ -175,6 +175,24 @@ class Scenario
     this.bridge = this.createBridge();
   }
 
+  restartFromIdentitylessSchema(): void
+  {
+    this.store.close();
+    const database = new DatabaseSync(join(this.dir, 'delivery.sqlite3'));
+
+    try
+    {
+      database.exec('DROP TABLE inbound_identity; ALTER TABLE group_dialogue DROP COLUMN sender_name;');
+    }
+    finally
+    {
+      database.close();
+    }
+
+    this.store = this.open();
+    this.bridge = this.createBridge();
+  }
+
   restartFromRosterSchema(): void
   {
     this.store.close();
@@ -1316,4 +1334,59 @@ test('an unavailable display name does not prevent a person from contacting the 
 
   assert.match(s.relay.submissions[0]!.body, /"sender":\{"id":"employee"\}/);
   assert.match(s.relay.submissions[0]!.body, /\[Current LINE message\]\nHello$/);
+});
+
+test('a v0.1.10 installation retains existing dialogue and retry plan when participant metadata is introduced', async t =>
+{
+  const s = new NaturalConversationScenario();
+  t.after(() => s.close());
+
+  const thread = await s.introduce();
+  await s.groupRequest('old-pending', 'company', 'employee', '尾牙想吃什麼？');
+  s.relay.failAfterAccept = true;
+  await assert.rejects(s.bridge.cycle(), /lost response/);
+
+  const original = s.relay.submissions[1]!;
+  s.restartFromIdentitylessSchema();
+  await s.bridge.cycle();
+
+  assert.equal(s.store.pendingCount, 0);
+  assert.deepEqual(s.relay.submissions[1], original);
+
+  s.messaging.names.set('employee', 'Bear');
+  s.messaging.names.set('coworker', 'Coworker');
+  await s.groupRequest('new-followup', 'company', 'employee', '妳想吃火鍋嗎？');
+  await s.bridge.cycle();
+
+  assert.equal(s.relay.submissions[2]!.thread, thread);
+  assert.match(s.relay.submissions[2]!.body, /"sender":\{"id":"employee","name":"Bear"/);
+  assert.match(JSON.stringify(s.model.inputs.at(-1)!.history), /尾牙想吃什麼/);
+});
+
+test('a group receives its own current silent members without including people from another chat', async t =>
+{
+  const s = new Scenario(undefined, { mode: GroupMode.Open, approved_groups: [] });
+  t.after(() => s.close());
+
+  s.messaging.groups.set('company', ['company-line', 'employee', 'silent']);
+  s.messaging.groups.set('project', ['company-line', 'employee', 'project-only']);
+  s.messaging.names.set('silent', 'Silent colleague');
+  s.messaging.names.set('project-only', 'Project colleague');
+
+  await s.groupRequest('company-request', 'company', 'employee', '@AI hello', true);
+  await s.groupRequest('project-request', 'project', 'employee', '@AI hello', true);
+  await s.bridge.cycle();
+
+  assert.match(s.relay.submissions[0]!.body, /"id":"silent","name":"Silent colleague"/);
+  assert.ok(!s.relay.submissions[0]!.body.includes('project-only'));
+  assert.match(s.relay.submissions[1]!.body, /"id":"project-only","name":"Project colleague"/);
+  assert.ok(!s.relay.submissions[1]!.body.includes('silent'));
+
+  s.messaging.groups.set('company', ['company-line', 'employee', 'new-member']);
+  await s.groupRequest('new-company-request', 'company', 'employee', '@AI update', true);
+  await s.bridge.cycle();
+
+  assert.match(s.relay.submissions[2]!.body, /"id":"new-member"/);
+  assert.ok(!s.relay.submissions[2]!.body.includes('silent'));
+  assert.equal(s.relay.submissions[2]!.thread, s.relay.submissions[0]!.thread);
 });
