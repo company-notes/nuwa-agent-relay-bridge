@@ -27,6 +27,7 @@ export class ConversationSetup
     const name = (await this.input.question('Assistant chat name [' + (previous?.assistant_name ?? '小媧') + ']: ')).trim()
       || previous?.assistant_name || '小媧';
     const settings = { assistant_name: name, approved_groups: selected.map(group => ({ id: group.id })) };
+
     GroupActivationPolicy.validate(settings);
 
     const confirmation = (await this.input.question('Enable natural conversation for the selected groups (type yes): ')).trim();

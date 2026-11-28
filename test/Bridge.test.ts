@@ -1140,7 +1140,9 @@ test('a company group continues natural conversation and delayed replies after m
 
   assert.equal(s.relay.submissions.length, 3);
   assert.ok(s.relay.submissions.every(item => item.thread === thread));
+
   assert.equal(s.messaging.deliveries.length, 2);
+
   assert.equal(s.model.inputs.length, 1);
   assert.match(JSON.stringify(s.model.inputs[0]!.history), /尾牙想吃什麼/);
   assert.match(JSON.stringify(s.model.inputs[0]!.history), /一起吃火鍋/);
@@ -1174,8 +1176,10 @@ test('a v0.1.9 installation preserves the existing group thread, dialogue and re
   await s.bridge.cycle();
 
   assert.equal(s.relay.submissions[2]!.thread, thread);
+
   assert.match(JSON.stringify(s.model.inputs.at(-1)!.history), /尾牙一起吃飯/);
   assert.match(JSON.stringify(s.model.inputs.at(-1)!.history), /尾牙可以吃火鍋/);
+
   assert.equal(s.messaging.deliveries.length, 2);
 
   const database = new DatabaseSync(join(s.dir, 'delivery.sqlite3'), { readOnly: true });

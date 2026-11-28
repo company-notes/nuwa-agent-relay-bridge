@@ -69,6 +69,7 @@ export class Bridge
       }
 
       const membership = await this.groupPolicy.membership(groupID, message.senderID);
+
       if (!membership)
       {
         this.store.reject(message);

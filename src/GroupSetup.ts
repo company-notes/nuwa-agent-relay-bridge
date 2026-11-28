@@ -43,6 +43,7 @@ export class GroupSetup
 
     const groups = await this.groups();
     groups.forEach((group, index) => console.log(`${index + 1}. ${group.name} (${group.memberIDs.length} members, ${group.id})`));
+
     const selected = await Selection.choose(this.input, groups, 'Allowed group numbers, separated by commas (empty denies all): ');
 
     return {

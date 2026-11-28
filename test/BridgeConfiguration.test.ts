@@ -45,6 +45,7 @@ test('an existing pilot upgrade preserves identity and approval until an adminis
 
   assert.deepEqual(config.read().groups, { mode: GroupMode.Allowlist, approved_groups: [{ id: 'company' }] });
   assert.deepEqual(config.read().conversation, { assistant_name: '小媧', approved_groups: [{ id: 'company' }] });
+
   assert.equal(config.read().access.mode, AccessMode.Open);
 
   config.write(config.read());

@@ -18,6 +18,7 @@ export class ConversationHistory
       CREATE INDEX IF NOT EXISTS group_dialogue_scope ON group_dialogue(generation, group_id, sequence);
       CREATE INDEX IF NOT EXISTS group_dialogue_age ON group_dialogue(observed_at);
     `);
+
     const columns = this.database.prepare('PRAGMA table_info(group_dialogue)').all();
 
     if (columns.some(column => column.name === 'audience'))

@@ -83,7 +83,6 @@ export class GroupActivationPolicy
     this.history.prune(now);
 
     const window = direct ? undefined : this.history.window(groupID, message.messageID);
-
     this.history.append(groupID, message.messageID, message.body, now, message.senderID);
 
     if (!window)
@@ -157,6 +156,7 @@ export class GroupActivationPolicy
     {
       const now = this.clock();
       this.history.prune(now);
+
       this.history.append(groupID, nativeID, body, now);
     }
   }

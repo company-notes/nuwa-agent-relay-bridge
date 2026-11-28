@@ -39,7 +39,6 @@ export class ConversationRouter
     };
 
     this.store.savePlan(message.messageID, plan);
-
     return plan;
   }
 }

@@ -90,6 +90,7 @@ export class AssistantBinding
     {
       this.database.prepare('UPDATE bridge_binding SET value = ? WHERE id = 1').run(value);
       this.database.prepare('UPDATE assistant_state SET next_binding = NULL WHERE id = 1').run();
+
       return;
     }
 
