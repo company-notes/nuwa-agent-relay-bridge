@@ -1503,3 +1503,78 @@ test('a pending textual call preserves the natural-conversation approval boundar
   assert.equal(s.relay.submissions.length, 0);
   assert.equal(s.store.blocked, 1);
 });
+
+test('a group with no configured decision service accepts explicit text and keeps uncertain dialogue local', async t =>
+{
+  const s = new Scenario(undefined, { mode: GroupMode.Open, approved_groups: [] }, {
+    assistant_name: '小媧', approved_groups: [{ id: 'company' }],
+  });
+  t.after(() => s.close());
+  s.messaging.groups.set('company', [...NaturalConversationScenario.members]);
+
+  await s.groupRequest('configured-alias', 'company', 'employee', '@小媧 幫我查訂單');
+  await s.bridge.cycle();
+
+  const thread = s.relay.submissions[0]!.thread;
+  s.answer(thread, 'alias-answer', 'assistant-session', '好的。');
+  await s.bridge.cycle();
+
+  await s.groupRequest('uncertain', 'company', 'employee', '妳覺得如何？');
+  await s.bridge.cycle();
+
+  assert.equal(s.relay.submissions.length, 1);
+  assert.equal(s.messaging.deliveries.length, 1);
+  assert.equal(s.messaging.deliveries[0]!.conversation, 'group:company');
+});
+
+test('identical full names require native addressing and a pending explicit message keeps its original snapshot', async t =>
+{
+  const s = new NaturalConversationScenario();
+  t.after(() => s.close());
+
+  s.messaging.names.set('company-line', '小媧｜女媧資訊');
+  s.messaging.names.set('coworker', '小媧｜女媧資訊');
+  await s.introduce();
+
+  const copied = '@小媧｜女媧資訊 妳好';
+  await s.groupRequest('ambiguous-full', 'company', 'employee', copied);
+  await s.bridge.cycle();
+  assert.equal(s.relay.submissions.length, 1);
+
+  await s.groupRequest('native-full', 'company', 'employee', copied, true);
+  await s.bridge.cycle();
+  assert.equal(s.relay.submissions.length, 2);
+
+  s.messaging.names.set('coworker', 'Other coworker');
+  await s.groupRequest('unique-before-rename', 'company', 'employee', copied);
+  s.messaging.names.set('company-line', 'New assistant name');
+  s.restart();
+  await s.bridge.cycle();
+
+  assert.equal(s.model.inputs.length, 0);
+  assert.equal(s.relay.submissions.length, 3);
+  assert.equal(s.relay.submissions[2]!.thread, s.relay.submissions[0]!.thread);
+  assert.match(s.relay.submissions[2]!.body, /"id":"company-line","name":"小媧｜女媧資訊"/);
+  assert.ok(s.relay.submissions[2]!.body.endsWith(copied));
+});
+
+test('a long explicit textual request is forwarded in full while semantic history stays bounded', async t =>
+{
+  const s = new NaturalConversationScenario();
+  t.after(() => s.close());
+
+  const request = '@小媧 請整理以下內容：' + '資料'.repeat(400);
+  await s.groupRequest('long-request', 'company', 'employee', request);
+  await s.bridge.cycle();
+
+  assert.equal(s.model.inputs.length, 0);
+  assert.ok(s.relay.submissions[0]!.body.endsWith(request));
+
+  s.model.probability = 0.1;
+  await s.groupRequest('semantic-followup', 'company', 'employee', '能不能請小媧再幫忙確認？');
+  await s.bridge.cycle();
+
+  assert.equal(s.model.inputs.length, 1);
+  assert.ok(s.model.inputs[0]!.history[0]!.text.endsWith(' [truncated]'));
+  assert.equal(s.relay.submissions.length, 1);
+});

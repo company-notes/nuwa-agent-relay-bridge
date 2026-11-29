@@ -14,7 +14,7 @@ export class ExplicitAddressing
 
   constructor(private readonly assistantID: string, assistantName: string, members: readonly NativePerson[])
   {
-    this.add(assistantID, assistantName);
+    this.add(assistantID, ExplicitAddressing.normalize(assistantName));
 
     for (const member of members)
     {
@@ -22,7 +22,12 @@ export class ExplicitAddressing
       {
         const name = ExplicitAddressing.normalize(member.name);
         this.add(member.id, name);
-        this.add(member.id, name.split('|', 1)[0]!);
+        const separator = name.indexOf('|');
+
+        if (separator > 0)
+        {
+          this.add(member.id, name.slice(0, separator));
+        }
       }
     }
   }
@@ -32,10 +37,8 @@ export class ExplicitAddressing
     return text.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').replace(/\s*\|\s*/gu, '|').trim();
   }
 
-  private add(id: string, name: string): void
+  private add(id: string, normalized: string): void
   {
-    const normalized = ExplicitAddressing.normalize(name);
-
     if (!normalized)
     {
       return;

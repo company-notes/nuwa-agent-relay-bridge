@@ -11,7 +11,7 @@ export class ConversationSetup
 
   async select(previous?: ConversationSettings): Promise<ConversationSettings | undefined>
   {
-    console.log('Natural group conversation sends bounded recent text to Cloudflare Workers AI for addressee classification.');
+    console.log('Natural group conversation recognizes explicit textual calls locally and sends bounded recent text to Cloudflare Workers AI when semantic addressee classification is needed.');
     console.log('Enabled groups use cloud processing, contextual forwarding and local retention of up to 30 recent turns for seven days. Inform group members of this behavior.');
 
     const groups = await this.groups();
