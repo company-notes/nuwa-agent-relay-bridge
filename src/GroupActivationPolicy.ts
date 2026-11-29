@@ -1,10 +1,11 @@
 import type { NativeMessage } from './Contracts.js';
-import type { ConversationDecision } from './ConversationDecision.js';
+import type { ConversationDecision, DecisionInput } from './ConversationDecision.js';
 import { ConversationWindow } from './ConversationWindow.js';
 import { ConversationHistory } from './ConversationHistory.js';
 import { GroupMode, GroupPolicy, type GroupApproval, type GroupMembership, type GroupSettings } from './GroupPolicy.js';
 import { BridgeError } from './BridgeError.js';
 import { Logger } from './Logger.js';
+import { ExplicitAddressing, TextAddressee } from './ExplicitAddressing.js';
 
 export interface ConversationSettings
 {
@@ -69,7 +70,7 @@ export class GroupActivationPolicy
     return this.enabled.has(groupID);
   }
 
-  async activate(groupID: string, membership: GroupMembership, message: NativeMessage, addressed: boolean): Promise<Activation | undefined>
+  async activate(groupID: string, membership: GroupMembership, message: NativeMessage, addressed: boolean, accountID: string): Promise<Activation | undefined>
   {
     const direct = addressed || membership.memberCount === 2;
 
@@ -95,27 +96,55 @@ export class GroupActivationPolicy
       return this.skip(message, 'addressed_elsewhere');
     }
 
-    if (!this.decision || now < this.retryAt)
+    const addressing = new ExplicitAddressing(accountID, name, message.identity?.group?.members ?? []);
+    const addressee = addressing.resolve(message.body);
+
+    if (addressee === TextAddressee.Other || addressee === TextAddressee.Ambiguous)
     {
-      return this.skip(message, 'decision_unavailable');
+      return this.skip(message, addressee === TextAddressee.Ambiguous ? 'ambiguous_text_address' : 'addressed_elsewhere');
     }
 
-    if (message.body.length > ConversationWindow.maxText)
+    if (addressee !== TextAddressee.Assistant)
     {
-      return this.skip(message, 'message_too_long');
-    }
+      if (!this.decision || now < this.retryAt)
+      {
+        return this.skip(message, 'decision_unavailable');
+      }
 
-    if (!window.hasAssistant && !message.body.toLowerCase().includes(name.toLowerCase()))
-    {
-      return this.skip(message, 'no_assistant_context');
+      if (message.body.length > ConversationWindow.maxText)
+      {
+        return this.skip(message, 'message_too_long');
+      }
+
+      if (!window.hasAssistant && !addressing.referencesAssistant(message.body))
+      {
+        return this.skip(message, 'no_assistant_context');
+      }
     }
 
     const { input, speakers } = window.snapshot(name, message.senderID, message.body, now, message.identity?.sender.name);
+
+    if (addressee === TextAddressee.Assistant)
+    {
+      this.logger.info('/group/conversation/addressed', {
+        native_message_id: message.messageID, reason: 'explicit_text',
+      });
+    }
+    else if (!await this.classify(message, input))
+    {
+      return undefined;
+    }
+
+    return { context: JSON.stringify({ history: input.history, speakers, currentSpeaker: input.latest.speaker, currentTime: input.latest.time }) };
+  }
+
+  private async classify(message: NativeMessage, input: DecisionInput): Promise<boolean>
+  {
     const start = this.clock();
 
     try
     {
-      const probability = await this.decision.probabilityOfAddress(input);
+      const probability = await this.decision!.probabilityOfAddress(input);
 
       if (!Number.isFinite(probability) || probability < 0 || probability > 1)
       {
@@ -128,19 +157,14 @@ export class GroupActivationPolicy
         probability, elapsed_ms: Math.max(0, this.clock() - start),
       });
 
-      if (!forward)
-      {
-        return undefined;
-      }
-
-      return { context: JSON.stringify({ history: input.history, speakers, currentSpeaker: input.latest.speaker, currentTime: input.latest.time }) };
+      return forward;
     }
     catch (error)
     {
       this.retryAt = this.clock() + GroupActivationPolicy.cooldown;
       this.logger.failure('/group/conversation/failed', error);
 
-      return undefined;
+      return false;
     }
   }
 

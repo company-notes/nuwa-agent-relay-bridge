@@ -84,7 +84,7 @@ export class Bridge
 
       message = { ...message, identity: await this.participants.resolve(message.senderID, membership.group) };
 
-      const activation = await this.activation.activate(groupID, membership, message, addressed);
+      const activation = await this.activation.activate(groupID, membership, message, addressed, this.binding.accountID);
 
       if (!activation)
       {
