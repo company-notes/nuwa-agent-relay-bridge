@@ -11,6 +11,7 @@ import { ProcessLock } from './ProcessLock.js';
 export class ServiceManager
 {
   private static readonly unitName = 'nuwa-bridge.service';
+
   private readonly unitPath: string;
   private readonly credentialsPath: string;
   private readonly credentials: PrivateFile;
@@ -54,6 +55,7 @@ export class ServiceManager
     }
 
     const executable = resolve(path);
+
     try
     {
       accessSync(executable, constants.X_OK);
@@ -146,6 +148,7 @@ export class ServiceManager
     }
 
     const environment = ['NUWA_BRIDGE_HOME=' + this.directory];
+
     for (const name of ['LOG_LEVEL', 'LOG_FORMAT'])
     {
       if (process.env[name])
@@ -212,6 +215,7 @@ export class ServiceManager
     if (existsSync(this.unitPath))
     {
       ServiceManager.systemctl('disable', '--now', ServiceManager.unitName);
+
       rmSync(this.unitPath);
       ServiceManager.systemctl('daemon-reload');
     }

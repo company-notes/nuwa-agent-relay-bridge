@@ -413,6 +413,7 @@ class Application
 
       const config = this.config.read();
       const natural = GroupActivationPolicy.enabledGroups(config.conversation, config.groups ?? GroupPolicy.disabled).size > 0;
+
       new ServiceManager(this.directory).install(natural);
       return;
     }

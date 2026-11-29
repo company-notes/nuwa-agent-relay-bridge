@@ -27,6 +27,7 @@ class ServiceScenario
   constructor(t: TestContext, natural = true)
   {
     t.after(() => rmSync(this.home, { recursive: true, force: true }));
+
     mkdirSync(this.data, { mode: 0o700 });
     mkdirSync(this.bin);
     writeFileSync(this.executable, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
@@ -38,6 +39,7 @@ class ServiceScenario
     }));
     writeFileSync(join(this.data, 'oauth.json'), 'oauth sentinel');
     writeFileSync(join(this.data, 'line.json'), 'line sentinel');
+
     const database = new DatabaseSync(join(this.data, 'delivery.sqlite3'));
     database.exec("CREATE TABLE sentinel (body TEXT); INSERT INTO sentinel VALUES ('retained dialogue');");
     database.close();
@@ -63,6 +65,7 @@ class ServiceScenario
     const result = spawnSync(process.execPath, [resolve('dist/src/Main.js'), command], {
       encoding: 'utf8', env: { ...this.environment, ...override },
     });
+
     const output = result.stdout + result.stderr;
     assert.ok(!output.includes(this.token));
     assert.ok(!output.includes('private-command-error'));
@@ -86,6 +89,7 @@ class ServiceScenario
 test('one command installs a boot-enabled user service using the existing account and exported decision credentials', t =>
 {
   const s = new ServiceScenario(t);
+
   assert.equal(s.run('service-install').status, 0);
 
   const unit = readFileSync(s.unit, 'utf8');
@@ -96,12 +100,15 @@ test('one command installs a boot-enabled user service using the existing accoun
   assert.match(unit, /Environment="LOG_LEVEL=debug"/);
   assert.match(unit, /Environment="LOG_FORMAT=json"/);
   assert.ok(!unit.includes(s.token));
+
   assert.match(readFileSync(s.credentials, 'utf8'), /CLOUDFLARE_API_TOKEN="controlled-private-token"/);
   assert.equal(statSync(s.credentials).mode & 0o777, 0o600);
+
   assert.ok(s.operations().some(line => line.startsWith('loginctl enable-linger ')));
   assert.deepEqual(s.operations().filter(line => line.startsWith('systemctl')), [
     'systemctl --user daemon-reload', 'systemctl --user enable --now nuwa-bridge.service',
   ]);
+
   s.assertStatePreserved();
 });
 
@@ -109,6 +116,7 @@ test('reinstall reuses saved credentials without shell exports and reloads a run
 {
   const s = new ServiceScenario(t);
   assert.equal(s.run('service-install').status, 0);
+
   const previous = readFileSync(s.credentials, 'utf8');
 
   assert.equal(s.run('service-install', { CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '' }).status, 0);
@@ -128,6 +136,7 @@ test('uninstall stops and disables the service but preserves the account, decisi
   assert.equal(existsSync(s.unit), false);
   assert.ok(existsSync(s.credentials));
   assert.ok(existsSync(s.executable));
+
   assert.equal(s.operations().filter(line => line === 'systemctl --user disable --now nuwa-bridge.service').length, 1);
   assert.ok(!s.operations().some(line => line.includes('disable-linger')));
   s.assertStatePreserved();
@@ -145,6 +154,7 @@ test('an enabled natural conversation cannot silently lose its credentials durin
   assert.equal(s.run('service-install').status, 0);
   const before = readFileSync(s.credentials, 'utf8');
   const operations = s.operations();
+
   assert.notEqual(s.run('service-install', { CLOUDFLARE_API_TOKEN: '' }).status, 0);
   assert.equal(readFileSync(s.credentials, 'utf8'), before);
   assert.deepEqual(s.operations(), operations);
@@ -162,6 +172,7 @@ test('a foreground bridge prevents a second service from starting', t =>
 {
   const s = new ServiceScenario(t);
   const lock = ProcessLock.acquire(join(s.data, 'bridge.lock'));
+
   try
   {
     const result = s.run('service-install');
@@ -194,6 +205,7 @@ test('installation falls back to sudo only for enabling user lingering', t =>
 {
   const s = new ServiceScenario(t);
   const username = userInfo().username;
+
   assert.equal(s.run('service-install', { TEST_FAIL: 'loginctl enable-linger ' + username }).status, 0);
 
   assert.deepEqual(s.operations().slice(0, 2), [
@@ -212,6 +224,7 @@ test('reinstallation refreshes exported decision credentials without changing th
   assert.equal(result.status, 0);
   assert.ok(!result.output.includes(next));
   assert.ok(!readFileSync(s.unit, 'utf8').includes(next));
+
   assert.match(readFileSync(s.credentials, 'utf8'), /CLOUDFLARE_API_TOKEN="rotated-test-token"/);
   assert.equal(statSync(s.credentials).mode & 0o777, 0o600);
   s.assertStatePreserved();
