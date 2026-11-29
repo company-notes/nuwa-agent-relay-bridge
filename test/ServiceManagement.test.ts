@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 import { join, resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
+import { AccessMode } from '../src/AccessPolicy.js';
+import { GroupMode } from '../src/GroupPolicy.js';
 import { ProcessLock } from '../src/ProcessLock.js';
 
 class ServiceScenario
@@ -19,6 +22,7 @@ class ServiceScenario
   readonly account = 'a'.repeat(32);
   readonly token = 'controlled-private-token';
   readonly environment: NodeJS.ProcessEnv;
+  private readonly databaseSnapshot: Buffer;
 
   constructor(t: TestContext, natural = true)
   {
@@ -29,16 +33,20 @@ class ServiceScenario
     writeFileSync(join(this.data, 'config.json'), JSON.stringify({
       session_id: 'bridge', canonical: 'company/line/main', account_id: 'line',
       recipient_session_id: 'assistant', recipient_address: 'company/ava/main',
-      access: { mode: 1, allowed_user_ids: [] }, groups: { mode: 2, approved_groups: [] },
+      access: { mode: AccessMode.Open, allowed_user_ids: [] }, groups: { mode: GroupMode.Open, approved_groups: [] },
       ...(natural ? { conversation: { assistant_name: '小媧', approved_groups: [{ id: 'company' }] } } : {}),
     }));
     writeFileSync(join(this.data, 'oauth.json'), 'oauth sentinel');
     writeFileSync(join(this.data, 'line.json'), 'line sentinel');
-    writeFileSync(join(this.data, 'delivery.sqlite3'), 'database sentinel');
+    const database = new DatabaseSync(join(this.data, 'delivery.sqlite3'));
+    database.exec("CREATE TABLE sentinel (body TEXT); INSERT INTO sentinel VALUES ('retained dialogue');");
+    database.close();
+    this.databaseSnapshot = readFileSync(join(this.data, 'delivery.sqlite3'));
 
     for (const command of ['systemctl', 'loginctl', 'sudo'])
     {
       writeFileSync(join(this.bin, command), '#!/bin/sh\n' +
+        'test -z "$CLOUDFLARE_ACCOUNT_ID$CLOUDFLARE_API_TOKEN" || exit 3\n' +
         'printf "%s %s\\n" "' + command + '" "$*" >> "$TEST_CALLS"\n' +
         'if [ "$TEST_FAIL" = "' + command + ' $*" ]; then echo private-command-error >&2; exit 1; fi\n' +
         'exit 0\n', { mode: 0o700 });
@@ -71,7 +79,7 @@ class ServiceScenario
   {
     assert.equal(readFileSync(join(this.data, 'oauth.json'), 'utf8'), 'oauth sentinel');
     assert.equal(readFileSync(join(this.data, 'line.json'), 'utf8'), 'line sentinel');
-    assert.equal(readFileSync(join(this.data, 'delivery.sqlite3'), 'utf8'), 'database sentinel');
+    assert.deepEqual(readFileSync(join(this.data, 'delivery.sqlite3')), this.databaseSnapshot);
   }
 }
 
@@ -85,6 +93,8 @@ test('one command installs a boot-enabled user service using the existing accoun
   assert.ok(unit.includes('EnvironmentFile=' + s.credentials));
   assert.ok(unit.includes('NUWA_BRIDGE_HOME=' + s.data));
   assert.match(unit, /Restart=on-failure/);
+  assert.match(unit, /Environment="LOG_LEVEL=debug"/);
+  assert.match(unit, /Environment="LOG_FORMAT=json"/);
   assert.ok(!unit.includes(s.token));
   assert.match(readFileSync(s.credentials, 'utf8'), /CLOUDFLARE_API_TOKEN="controlled-private-token"/);
   assert.equal(statSync(s.credentials).mode & 0o777, 0o600);
@@ -145,7 +155,7 @@ test('a bridge without natural conversation can install without Workers AI crede
   const s = new ServiceScenario(t, false);
   assert.equal(s.run('service-install', { CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '' }).status, 0);
   assert.equal(existsSync(s.credentials), false);
-  assert.ok(existsSync(s.unit));
+  assert.match(readFileSync(s.unit, 'utf8'), /EnvironmentFile=-/);
 });
 
 test('a foreground bridge prevents a second service from starting', t =>
@@ -177,5 +187,32 @@ test('systemd failures are reported and a failed stop cannot remove a running se
   const result = s.run('service-uninstall', { TEST_FAIL: 'systemctl --user disable --now nuwa-bridge.service' });
   assert.notEqual(result.status, 0);
   assert.ok(existsSync(s.unit));
+  s.assertStatePreserved();
+});
+
+test('installation falls back to sudo only for enabling user lingering', t =>
+{
+  const s = new ServiceScenario(t);
+  const username = userInfo().username;
+  assert.equal(s.run('service-install', { TEST_FAIL: 'loginctl enable-linger ' + username }).status, 0);
+
+  assert.deepEqual(s.operations().slice(0, 2), [
+    'loginctl enable-linger ' + username, 'sudo loginctl enable-linger ' + username,
+  ]);
+  assert.ok(s.operations().includes('systemctl --user enable --now nuwa-bridge.service'));
+});
+
+test('reinstallation refreshes exported decision credentials without changing the Bridge account or history', t =>
+{
+  const s = new ServiceScenario(t);
+  assert.equal(s.run('service-install').status, 0);
+  const next = 'rotated-test-token';
+
+  const result = s.run('service-install', { CLOUDFLARE_API_TOKEN: next });
+  assert.equal(result.status, 0);
+  assert.ok(!result.output.includes(next));
+  assert.ok(!readFileSync(s.unit, 'utf8').includes(next));
+  assert.match(readFileSync(s.credentials, 'utf8'), /CLOUDFLARE_API_TOKEN="rotated-test-token"/);
+  assert.equal(statSync(s.credentials).mode & 0o777, 0o600);
   s.assertStatePreserved();
 });

@@ -130,14 +130,13 @@ export class ServiceManager
       throw new BridgeError('Export both Workers AI credentials together.');
     }
 
-    // Reuse the inference client's credential validation without making a request.
-    new ClefDecisionModel(account, token);
+    ClefDecisionModel.validateCredentials(account, token);
     const quote = (value: string) => ServiceManager.quote(value).replace(/[$\x60]/g, '\\$&');
 
     return 'CLOUDFLARE_ACCOUNT_ID=' + quote(account) + '\nCLOUDFLARE_API_TOKEN=' + quote(token) + '\n';
   }
 
-  private unit(executable: string): string
+  private unit(executable: string, hasCredentials: boolean): string
   {
     const environmentPath = ServiceManager.singleLine(this.credentialsPath).replace(/%/g, '%%');
 
@@ -157,10 +156,10 @@ export class ServiceManager
 
     return [
       '[Unit]', 'Description=Nuwa Agent Relay Bridge', 'After=network-online.target', '',
-      '[Service]', 'Type=simple', 'ExecStart=' + ServiceManager.unitValue(executable.replace(/\$/g, '$$$$')) + ' start',
+      '[Service]', 'Type=simple', 'ExecStart=' + ServiceManager.unitValue(executable) + ' start',
       'WorkingDirectory=' + ServiceManager.singleLine(homedir()).replace(/%/g, '%%'),
       ...environment.map(value => 'Environment=' + ServiceManager.unitValue(value)),
-      'EnvironmentFile=-' + environmentPath, 'Restart=on-failure', 'RestartSec=5s',
+      'EnvironmentFile=' + (hasCredentials ? '' : '-') + environmentPath, 'Restart=on-failure', 'RestartSec=5s',
       'TimeoutStopSec=90s', 'UMask=0077', '', '[Install]', 'WantedBy=default.target', '',
     ].join('\n');
   }
@@ -171,7 +170,7 @@ export class ServiceManager
 
     const executable = ServiceManager.executable();
     const environment = this.decisionEnvironment(naturalConversation);
-    const unit = this.unit(executable);
+    const unit = this.unit(executable, environment !== undefined || this.credentials.exists);
 
     if (existsSync(this.unitPath))
     {
