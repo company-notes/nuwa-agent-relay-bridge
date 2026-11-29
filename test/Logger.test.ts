@@ -14,11 +14,13 @@ class LogScenario
       logger.warning('/native/message/blocked', { native_message_id: 'native-2' });
       logger.failure('/relay/failed', new Error('private token and body'));
     `;
+
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
       encoding: 'utf8', env: { ...process.env, LOG_FORMAT: format, LOG_LEVEL: level },
     });
 
     assert.equal(result.status, 0, result.stderr);
+
     return result.stdout + result.stderr;
   }
 }
@@ -30,14 +32,17 @@ test('a service operator can correlate structured message and failure logs by ti
 
   assert.equal(records.length, 3);
   assert.match(records[0].time, /^\d{4}-\d{2}-\d{2}T/);
+
   assert.equal(records[0].level, 'info');
   assert.equal(records[0].module, 'bridge');
   assert.equal(records[0].event, '/native/message/received');
   assert.equal(records[0].native_message_id, 'native-1');
   assert.equal(records[0].elapsed_ms, 12);
+
   assert.equal(records[1].level, 'warn');
   assert.equal(records[2].level, 'error');
   assert.equal(records[2].event, '/relay/failed');
+
   assert.ok(!output.includes('/group/roster/verified'));
   assert.ok(!output.includes('private token and body'));
 });

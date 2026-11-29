@@ -19,6 +19,7 @@ interface LogFields
 export class Logger
 {
   private static readonly root = Logger.createRoot();
+
   private readonly logger: pino.Logger;
 
   constructor(moduleName: string)

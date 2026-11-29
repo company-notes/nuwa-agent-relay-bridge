@@ -33,6 +33,7 @@ export class Bridge
   async receive(message: NativeMessage): Promise<boolean>
   {
     const started = performance.now();
+
     if (!message.senderID || message.senderID === this.binding.accountID)
     {
       return false;
@@ -210,6 +211,7 @@ export class Bridge
     }
 
     const body = [message.body, ...message.artifactLinks].join('\n');
+
     const started = performance.now();
     const nativeID = await this.backend.send(conversationID, body);
 
