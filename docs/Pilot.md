@@ -157,12 +157,15 @@ Enable user lingering with `sudo loginctl enable-linger "$USER"` when the host s
 
 ## 7. Verify operation and diagnose failures
 
+The Bridge uses Pino for timestamped, leveled logs. Interactive terminals use readable local-time output; redirected output and services use JSON with UTC ISO 8601 timestamps. Set `LOG_LEVEL=debug` to inspect roster verification and keep `LOG_LEVEL=info` for routine operation. Set `LOG_FORMAT=json` or `LOG_FORMAT=pretty` to explicitly select the format. Native acceptance, Relay submission and native return carry `elapsed_ms` for their individual operation durations; timestamps allow correlation across stages. Logs exclude message text and raw external exceptions. CLI setup prompts and status remain ordinary user-facing output.
+
 Send a permitted request and observe an actual reply in the original LINE conversation. Follow up and verify the same Relay Thread; use a second authorized chat and interleave replies. For a two-member group, send an ordinary message. For a larger group, verify ambient chatter remains local, then use a native mention, @All and a quote of the reply. Verify excluded chats stay excluded, ordinary group membership changes preserve conversation, and a departed Bridge stops sending to the group. See [TESTING.md](../TESTING.md) for the complete acceptance scope.
 
 | Log or evidence | Meaning |
 | --- | --- |
 | `/native/message/received` | Bridge accepted a native event for processing. |
-| `/group/roster/verified` | Native group ID and actual membership were verified. |
+| `/service/started` | Bridge started with its configured canonical address. |
+| `/group/roster/verified` (DEBUG) | Native group ID and actual membership were verified. |
 | `/group/conversation/skipped` | A semantic candidate was skipped; the reason identifies feature enablement, addressing, model availability, message size or missing assistant context. |
 | `/group/conversation/decided` | Model decision with probability and inference elapsed milliseconds; no dialogue text. |
 | `/group/conversation/failed`, `/group/conversation/disabled` | Explicit activation remains available; inspect credentials or model availability. |

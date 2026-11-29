@@ -17,10 +17,14 @@ artifact="$root/release/nuwa-bridge-linux-$architecture.run"
 "$artifact" --help | grep -F 'Usage: nuwa-bridge'
 test ! -e "$NUWA_BRIDGE_HOME"
 
-if "$artifact" status; then
+if LOG_FORMAT=json LOG_LEVEL=info "$artifact" status > "$temp/status.log"; then
     echo 'Unconfigured status unexpectedly succeeded.' >&2
     exit 1
 fi
+
+grep -F '"level":"error"' "$temp/status.log"
+grep -F '"event":"operation_failed"' "$temp/status.log"
+grep -E '"time":"[0-9]{4}-[0-9]{2}-[0-9]{2}T' "$temp/status.log"
 
 test -d "$NUWA_BRIDGE_HOME"
 test ! -e "$NUWA_BRIDGE_HOME/config.json"
