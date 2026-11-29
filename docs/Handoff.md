@@ -82,7 +82,7 @@ A native submission acknowledgment is evidence of submission, and a real LINE co
 
 | Area | Modules |
 | --- | --- |
-| CLI and deployment lifecycle | `Main.ts`, `BridgeConfiguration.ts`, `ProcessLock.ts`, `PrivateJSON.ts` |
+| CLI and deployment lifecycle | `Main.ts`, `BridgeConfiguration.ts`, `ProcessLock.ts`, `PrivateFile.ts`, `PrivateJSON.ts`, `ServiceManager.ts` |
 | Authorization and Relay transport | `OAuthCredentials.ts`, `RemoteRelayClient.ts`, `Contracts.ts` |
 | Messaging backend | `LineBackend.ts`, `LineStorage.ts`, `LineLoginPrompt.ts`, `LineMessage.ts` |
 | Access and native directories | `AccessPolicy.ts`, `AccessSetup.ts`, `LineContactDirectory.ts`, `GroupPolicy.ts`, `GroupSetup.ts`, `LineGroupDirectory.ts` |
@@ -134,7 +134,15 @@ The upgrade converts roster-based selections to stable Group IDs, removes supers
 
 ### Operational and context acceptance
 
-Validate real two-member and larger groups, a change of designated assistant, interleaved private and group chats, and group member changes. Verify the receiving AI's context with distinct harmless markers in separate conversations. A user-level systemd (Linux service manager) unit is provided in the [operating guide](Pilot.md#6-run-as-a-background-service); its behavior on the target host requires acceptance. Durable Inbox event replay for longer offline intervals remains a separate implementation target.
+The controlled LINE integration milestone is established by the v0.1.13 release and its [operator-reported live acceptance](https://github.com/company-notes/nuwa-agent-relay-bridge/pull/16#issuecomment-7248933833). On Jetson Nano, a three-member LINE ROOM and the designated Rakazo assistant completed three visible original-group replies in one Relay Thread. The live scenarios demonstrate textual full-name addressing without model inference, sender display-name recognition, selective semantic activation, and continuity through contextual follow-ups without a mention. A background statement stayed local until included in the subsequent accepted dialogue context. Timestamped Pino diagnostics correlate native and Relay message IDs throughout these exchanges.
+
+Maintain the existing activation design and 0.8 semantic threshold as the pilot baseline. The observed decisions support the tested conversation, not a general accuracy guarantee. Preserve the separation of deterministic activation, semantic addressee classification, assistant intelligence and communication routing. Stable sender IDs provide the basis for cross-thread relationship learning; the receiving AI platform must demonstrate that recall independently.
+
+For further acceptance, validate real two-member groups, a change of designated assistant, interleaved private and group chats, group member changes, same-name participants and supported sticker delivery. Verify the receiving AI's context with distinct harmless markers in separate conversations. The standalone `service-install` and `service-uninstall` commands manage a user-level systemd service, preserving the configured data directory and private Workers AI environment. The [operating guide](Pilot.md#6-run-as-a-background-service) defines the workflow; verify its behavior on the target host. Durable Inbox event replay for longer offline intervals and authorized private-media transfer remain separate implementation targets. Complete the relevant acceptance before unrestricted public or sensitive business use.
+
+### Performance follow-up
+
+Keep end-to-end response time distinct from local processing time. The milestone evidence contains three post-submission intervals of approximately 30 seconds, including native send, while local classification and native send each took less than one second. These observations do not identify the cause. The Bridge loop waits two seconds after a cycle; instrument and correlate mailbox arrival, Wake dispatch and acceptance, assistant processing and reply submission, and Inbox retrieval before changing the transport or polling design. Treat the latency investigation as a follow-up, not a blocker for the controlled conversational milestone.
 
 ## 8. Engineering workflow and entry points
 

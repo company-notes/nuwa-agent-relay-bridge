@@ -9,6 +9,11 @@ export class ClefDecisionModel implements ConversationDecision
   constructor(private readonly accountID: string, private readonly token: string,
     private readonly requestHTTP: typeof fetch = fetch)
   {
+    ClefDecisionModel.validateCredentials(accountID, token);
+  }
+
+  static validateCredentials(accountID: string, token: string): void
+  {
     if (!/^[a-f0-9]{32}$/i.test(accountID) || !token.trim())
     {
       throw new BridgeError('Set a valid Cloudflare account ID and Workers AI API token.');

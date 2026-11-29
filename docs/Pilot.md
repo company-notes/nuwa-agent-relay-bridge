@@ -99,7 +99,7 @@ export CLOUDFLARE_API_TOKEN
 
 The list marks currently enabled groups with `[x]` and disabled groups with `[ ]`. Enter the complete comma-separated selection (for example `1,2`) to replace the existing selection, enter the assistant's visible chat name (for example `小媧`), and confirm. Press Enter at the selection prompt to retain all existing settings, including previously enabled groups not currently listed. Enter `0` and confirm to disable all natural conversation groups. Deselected groups lose their rolling dialogue window.
 
-Start the Bridge from the same environment. For the supplied systemd unit, place the two credential assignments in a private, mode-0600 `~/.config/nuwa-agent-relay-bridge/decision.env` file, reload the unit and start the service. For a custom service data directory, set its EnvironmentFile accordingly. Use a locally trusted editor; never put the token in Git, terminal history or logs.
+Start the Bridge from the same environment. The `service-install` command captures the two credentials from the exported environment in a private mode-0600 `decision.env` in the selected data directory. Never put the token in Git, terminal history or logs.
 
 The model receives bounded text, observation timestamps and conversation-local speaker labels with available display names. Native ID fields, the full member list and attachment links are excluded from the classifier request. In groups with natural conversation enabled, the Bridge stores up to 30 turns from the last seven days in its private SQLite database, with a 500-character bound per turn and at most 64 group windows. Restart and member changes preserve the window for the same Group ID and assistant generation. Expired window entries are removed during operation and at startup; disabling the feature, removing group access or switching assistants removes affected dialogue. Keep database backups protected and apply the same retention policy to them. Accepted natural-conversation requests persist their dialogue snapshot as part of normal delivery history, independently of the rolling window.
 
@@ -144,16 +144,30 @@ Enter the new assistant's canonical address, such as `nuwainfo/ava/main`, and co
 
 ## 6. Run as a background service
 
-systemd is the Linux service manager. Install the supplied [user service unit](nuwa-bridge.service) as `~/.config/systemd/user/nuwa-bridge.service`. The unit expects a stable executable path at `~/.local/bin/nuwa-bridge`; point that path to the installed standalone executable (a symbolic link is sufficient).
+systemd is the Linux service manager. After setup, stop a foreground Bridge with Ctrl+C. Run the standalone executable from its permanent installation path as the regular Bridge account, with the Workers AI environment exported if natural conversation is enabled:
 
 ```sh
-mkdir -p ~/.local/bin ~/.config/systemd/user
-ln -s "$HOME/nuwa-bridge/nuwa-bridge-linux-arm64.run" ~/.local/bin/nuwa-bridge
-systemctl --user daemon-reload
-systemctl --user enable --now nuwa-bridge
+./nuwa-bridge-linux-arm64.run service-install
 ```
 
-Enable user lingering with `sudo loginctl enable-linger "$USER"` when the host should run the service before login. The unit restarts failed processes. Inspect operation with `systemctl --user status nuwa-bridge` and `journalctl --user -u nuwa-bridge -f`. Stop it with `systemctl --user stop nuwa-bridge` before configuration or upgrade, then start it again. Confirm automatic startup and restart on the actual host.
+The command installs a per-user unit named `nuwa-bridge.service`, captures the current data directory and absolute executable path, and enables and starts the service. It saves the exported Workers AI account and token in mode-0600 `decision.env` in the data directory. Both values must be supplied together; when neither is exported, an existing credential file is retained. Enabled natural conversation requires credentials at first installation, and the service requires the credential file when configured. The unit uses the exported `LOG_LEVEL` and `LOG_FORMAT` when provided; otherwise standard service output is JSON at INFO level. The command enables user lingering so the service survives logout and starts on boot; it requests sudo authorization only if loginctl cannot enable lingering directly. Do not run the whole command with sudo.
+
+The unit restarts failed processes. Inspect the actual startup and follow logs:
+
+```sh
+systemctl --user status nuwa-bridge
+journalctl --user -u nuwa-bridge -f
+```
+
+Repeat `service-install` to refresh the executable path or exported credentials and restart the installed service. Stop it with `systemctl --user stop nuwa-bridge` before configuration or upgrade; replace the executable at the same path, then use `systemctl --user start nuwa-bridge`. An already running foreground Bridge must stop before installation. Use one managed service per Linux user.
+
+To stop, disable and remove the user unit:
+
+```sh
+./nuwa-bridge-linux-arm64.run service-uninstall
+```
+
+Uninstall preserves the executable, LINE login, OAuth, configuration, decision credentials, SQLite state and user lingering (which other user services may rely on). Confirm SSH logout, automatic boot startup, and restart on the actual host.
 
 ## 7. Verify operation and diagnose failures
 
