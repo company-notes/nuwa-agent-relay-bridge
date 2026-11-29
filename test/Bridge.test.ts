@@ -1408,6 +1408,7 @@ test('a copied LINE mention reaches the same conversation even when the classifi
   t.after(() => s.close());
 
   s.messaging.names.set('company-line', '小媧｜女媧資訊');
+
   const thread = await s.introduce();
   s.model.probability = 0.6192;
 
@@ -1435,10 +1436,12 @@ test('direct textual calls work before any introduction and during model failure
   s.model.fail = true;
 
   const calls = ['@小媧', '＠小媧 ｜ 女媧資訊 妳好', '小媧，妳好啊', '小媧：幫我整理報告', '小媧'];
+
   for (const [index, body] of calls.entries())
   {
     await s.groupRequest('explicit-' + index, 'company', 'employee', body);
   }
+
   await s.groupRequest('disabled-text', 'project', 'employee', '@小媧 妳好');
   await s.bridge.cycle();
 
@@ -1456,6 +1459,7 @@ test('same-name people and another named addressee do not trigger a text call to
   s.messaging.names.set('company-line', '小媧｜女媧資訊');
   s.messaging.names.set('coworker', '小媧｜其他公司');
   s.messaging.names.set('employee', 'Bear');
+
   await s.introduce();
 
   await s.groupRequest('ambiguous', 'company', 'employee', '@小媧 妳好');
@@ -1510,6 +1514,7 @@ test('a group with no configured decision service accepts explicit text and keep
     assistant_name: '小媧', approved_groups: [{ id: 'company' }],
   });
   t.after(() => s.close());
+
   s.messaging.groups.set('company', [...NaturalConversationScenario.members]);
 
   await s.groupRequest('configured-alias', 'company', 'employee', '@小媧 幫我查訂單');
@@ -1534,19 +1539,23 @@ test('identical full names require native addressing and a pending explicit mess
 
   s.messaging.names.set('company-line', '小媧｜女媧資訊');
   s.messaging.names.set('coworker', '小媧｜女媧資訊');
+
   await s.introduce();
 
   const copied = '@小媧｜女媧資訊 妳好';
   await s.groupRequest('ambiguous-full', 'company', 'employee', copied);
   await s.bridge.cycle();
+
   assert.equal(s.relay.submissions.length, 1);
 
   await s.groupRequest('native-full', 'company', 'employee', copied, true);
   await s.bridge.cycle();
+
   assert.equal(s.relay.submissions.length, 2);
 
   s.messaging.names.set('coworker', 'Other coworker');
   await s.groupRequest('unique-before-rename', 'company', 'employee', copied);
+
   s.messaging.names.set('company-line', 'New assistant name');
   s.restart();
   await s.bridge.cycle();

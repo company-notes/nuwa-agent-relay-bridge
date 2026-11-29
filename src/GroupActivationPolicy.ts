@@ -98,6 +98,7 @@ export class GroupActivationPolicy
 
     const addressing = new ExplicitAddressing(accountID, name, message.identity?.group?.members ?? []);
     const addressee = addressing.resolve(message.body);
+
     if (addressee === TextAddressee.Other || addressee === TextAddressee.Ambiguous)
     {
       return this.skip(message, addressee === TextAddressee.Ambiguous ? 'ambiguous_text_address' : 'addressed_elsewhere');
@@ -122,6 +123,7 @@ export class GroupActivationPolicy
     }
 
     const { input, speakers } = window.snapshot(name, message.senderID, message.body, now, message.identity?.sender.name);
+
     if (addressee === TextAddressee.Assistant)
     {
       this.logger.info('/group/conversation/addressed', {

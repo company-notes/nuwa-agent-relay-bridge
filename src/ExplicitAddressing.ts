@@ -22,6 +22,7 @@ export class ExplicitAddressing
       {
         const name = ExplicitAddressing.normalize(member.name);
         this.add(member.id, name);
+
         const separator = name.indexOf('|');
 
         if (separator > 0)
@@ -57,6 +58,7 @@ export class ExplicitAddressing
     }
 
     const suffix = text.slice(name.length);
+
     return suffix === '' || /^\s*[:,]/u.test(suffix) || (mention && /^\s/u.test(suffix));
   }
 
