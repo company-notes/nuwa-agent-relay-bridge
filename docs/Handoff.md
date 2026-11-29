@@ -82,7 +82,7 @@ A native submission acknowledgment is evidence of submission, and a real LINE co
 
 | Area | Modules |
 | --- | --- |
-| CLI and deployment lifecycle | `Main.ts`, `BridgeConfiguration.ts`, `ProcessLock.ts`, `PrivateJSON.ts` |
+| CLI and deployment lifecycle | `Main.ts`, `BridgeConfiguration.ts`, `ProcessLock.ts`, `PrivateFile.ts`, `PrivateJSON.ts`, `ServiceManager.ts` |
 | Authorization and Relay transport | `OAuthCredentials.ts`, `RemoteRelayClient.ts`, `Contracts.ts` |
 | Messaging backend | `LineBackend.ts`, `LineStorage.ts`, `LineLoginPrompt.ts`, `LineMessage.ts` |
 | Access and native directories | `AccessPolicy.ts`, `AccessSetup.ts`, `LineContactDirectory.ts`, `GroupPolicy.ts`, `GroupSetup.ts`, `LineGroupDirectory.ts` |
@@ -134,7 +134,7 @@ The upgrade converts roster-based selections to stable Group IDs, removes supers
 
 ### Operational and context acceptance
 
-Validate real two-member and larger groups, a change of designated assistant, interleaved private and group chats, and group member changes. Verify the receiving AI's context with distinct harmless markers in separate conversations. A user-level systemd (Linux service manager) unit is provided in the [operating guide](Pilot.md#6-run-as-a-background-service); its behavior on the target host requires acceptance. Durable Inbox event replay for longer offline intervals remains a separate implementation target.
+Validate real two-member and larger groups, a change of designated assistant, interleaved private and group chats, and group member changes. Verify the receiving AI's context with distinct harmless markers in separate conversations. The standalone `service-install` and `service-uninstall` commands manage a user-level systemd service, preserving the configured data directory and private Workers AI environment. The [operating guide](Pilot.md#6-run-as-a-background-service) defines the workflow; verify its behavior on the target host. Durable Inbox event replay for longer offline intervals remains a separate implementation target.
 
 ## 8. Engineering workflow and entry points
 

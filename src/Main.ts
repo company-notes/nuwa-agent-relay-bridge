@@ -1,5 +1,5 @@
 import { BridgeError } from './BridgeError.js';
-import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
@@ -23,6 +23,7 @@ import { GroupActivationPolicy } from './GroupActivationPolicy.js';
 import { ClefDecisionModel } from './ClefDecisionModel.js';
 import type { ConversationDecision } from './ConversationDecision.js';
 import { ConversationSetup } from './ConversationSetup.js';
+import { ServiceManager } from './ServiceManager.js';
 
 class Application
 {
@@ -391,15 +392,34 @@ class Application
 
     if (!command || command === '--help' || command === 'help')
     {
-      console.log('Usage: nuwa-bridge <setup | access | groups | conversation | assistant | start | status | --version>');
+      console.log('Usage: nuwa-bridge <setup | access | groups | conversation | assistant | start | status | service-install | service-uninstall | --version>');
+      return;
+    }
+
+    if (command === 'service-uninstall')
+    {
+      new ServiceManager(this.directory).uninstall();
       return;
     }
 
     this.initialize();
 
+    if (command === 'service-install')
+    {
+      if (!this.config.exists || !this.oauthFile.exists || !existsSync(join(this.directory, 'line.json')))
+      {
+        throw new BridgeError('Complete Bridge setup before installing the service.');
+      }
+
+      const config = this.config.read();
+      const natural = GroupActivationPolicy.enabledGroups(config.conversation, config.groups ?? GroupPolicy.disabled).size > 0;
+      new ServiceManager(this.directory).install(natural);
+      return;
+    }
+
     if (!['setup', 'access', 'groups', 'conversation', 'assistant', 'start', 'status'].includes(command))
     {
-      throw new BridgeError('Use setup, access, groups, conversation, assistant, start, or status.');
+      throw new BridgeError('Use setup, access, groups, conversation, assistant, start, status, service-install, or service-uninstall.');
     }
 
     const lockPath = join(this.directory, 'bridge.lock');

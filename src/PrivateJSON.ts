@@ -1,56 +1,26 @@
-import { randomUUID } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { PrivateFile } from './PrivateFile.js';
 
 export class PrivateJSON
 {
-  constructor(private readonly path: string) {}
+  private readonly file: PrivateFile;
+
+  constructor(path: string)
+  {
+    this.file = new PrivateFile(path);
+  }
 
   get exists(): boolean
   {
-    return existsSync(this.path);
+    return this.file.exists;
   }
 
   read<T>(): T
   {
-    return JSON.parse(readFileSync(this.path, 'utf8')) as T;
+    return JSON.parse(this.file.read()) as T;
   }
 
   write(value: unknown): void
   {
-    mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
-    const temporary = this.path + '.' + randomUUID() + '.tmp';
-
-    try
-    {
-      const fd = openSync(temporary, 'wx', 0o600);
-
-      try
-      {
-        writeFileSync(fd, JSON.stringify(value, null, 2));
-        fsyncSync(fd);
-      }
-      finally
-      {
-        closeSync(fd);
-      }
-
-      renameSync(temporary, this.path);
-
-      const directory = openSync(dirname(this.path), 'r');
-
-      try
-      {
-        fsyncSync(directory);
-      }
-      finally
-      {
-        closeSync(directory);
-      }
-    }
-    finally
-    {
-      rmSync(temporary, { force: true });
-    }
+    this.file.write(JSON.stringify(value, null, 2));
   }
 }

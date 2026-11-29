@@ -62,7 +62,7 @@ Relay history is available to authorized participants. The receiving AI platform
 
 The first backend is [LINEJS](https://github.com/evex-dev/linejs), an unofficial LINE protocol library for ordinary accounts. Use a controlled, authorized account and evaluate LINE terms and protocol compatibility. The shared backend interface allows other messaging systems and an official LINE Messaging API adapter to be added independently.
 
-Download the standalone Linux x64 or ARM64 executable from [Releases](https://github.com/company-notes/nuwa-agent-relay-bridge/releases). The package includes Node.js and its dependencies.
+Download the standalone Linux x64 or ARM64 executable from [Releases](https://github.com/company-notes/nuwa-agent-relay-bridge/releases). The package includes Node.js and its dependencies. After setup, use the standalone executable's `service-install` command to enable a persistent systemd user service, or `service-uninstall` to remove it while retaining account and conversation state.
 
 | Document | Purpose |
 | --- | --- |
