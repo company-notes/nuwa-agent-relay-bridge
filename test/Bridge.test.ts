@@ -886,7 +886,7 @@ test('ordinary chatter, low-confidence decisions, duplicate messages and other g
   assert.equal(s.relay.submissions.length, 1);
 
   s.model.probability = 0.95;
-  await s.groupRequest('direct-name', 'company', 'employee', '小媧，幫我查訂單');
+  await s.groupRequest('named-request', 'company', 'employee', '能不能請小媧幫我查訂單');
   await s.bridge.cycle();
 
   assert.equal(s.relay.submissions.length, 2);
@@ -911,7 +911,7 @@ test('expired dialogue is pruned but current group conversation survives members
   await s.bridge.cycle();
 
   s.messaging.groups.set('company', [...NaturalConversationScenario.members, 'new-member']);
-  await s.groupRequest('new-roster', 'company', 'employee', '小媧，妳好');
+  await s.groupRequest('new-roster', 'company', 'employee', '妳好啊，改天一起吃飯');
   await s.bridge.cycle();
   assert.equal(s.model.inputs.length, 1);
 
@@ -1015,7 +1015,7 @@ test('short-term dialogue is bounded, uses local speaker labels, and does not in
   }
 
   await s.groupRequest('other-group', 'project', 'employee', 'OTHER GROUP PRIVATE MARKER', true);
-  await s.groupRequest('named', 'company', 'employee', '小媧，幫我看一下');
+  await s.groupRequest('named', 'company', 'employee', '能不能請小媧幫我看一下');
   const input = s.model.inputs.at(-1)!;
 
   assert.equal(input.history.length, 30);
@@ -1035,12 +1035,12 @@ test('model cooldown suppresses repeated failures and resumes natural classifica
 
   s.model.fail = true;
   await s.groupRequest('first-failure', 'company', 'coworker', '妳好啊');
-  await s.groupRequest('during-cooldown', 'company', 'coworker', '小媧，妳好');
+  await s.groupRequest('during-cooldown', 'company', 'coworker', '妳好啊');
   assert.equal(s.model.inputs.length, 1);
 
   now += 30_001;
   s.model.fail = false;
-  await s.groupRequest('recovered', 'company', 'coworker', '小媧，妳好');
+  await s.groupRequest('recovered', 'company', 'coworker', '妳好啊');
   await s.bridge.cycle();
 
   assert.equal(s.model.inputs.length, 2);
