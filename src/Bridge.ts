@@ -32,6 +32,7 @@ export class Bridge
 
   async receive(message: NativeMessage): Promise<boolean>
   {
+    const started = performance.now();
     if (!message.senderID || message.senderID === this.binding.accountID)
     {
       return false;
@@ -76,7 +77,7 @@ export class Bridge
       if (!membership)
       {
         this.store.reject(message);
-        this.logger.info('/native/message/blocked', { native_message_id: message.messageID });
+        this.logger.warning('/native/message/blocked', { native_message_id: message.messageID });
         return false;
       }
 
@@ -104,7 +105,9 @@ export class Bridge
 
     if (this.store.accept(message, context))
     {
-      this.logger.info('/native/message/received', { native_message_id: message.messageID });
+      this.logger.info('/native/message/received', {
+        native_message_id: message.messageID, elapsed_ms: Math.round(performance.now() - started),
+      });
     }
 
     return true;
@@ -121,7 +124,7 @@ export class Bridge
       if (!permitted)
       {
         this.store.block(message.messageID);
-        this.logger.info('/native/message/blocked', { native_message_id: message.messageID });
+        this.logger.warning('/native/message/blocked', { native_message_id: message.messageID });
         continue;
       }
 
@@ -129,7 +132,7 @@ export class Bridge
           (groupID === undefined || !this.activation.authorizesContext(groupID)))
       {
         this.store.block(message.messageID);
-        this.logger.info('/native/message/blocked', {
+        this.logger.warning('/native/message/blocked', {
           native_message_id: message.messageID, reason: 'conversation_disabled',
         });
         continue;
@@ -140,10 +143,11 @@ export class Bridge
       if (!plan)
       {
         this.store.block(message.messageID);
-        this.logger.info('/native/quote/blocked', { native_message_id: message.messageID });
+        this.logger.warning('/native/quote/blocked', { native_message_id: message.messageID });
         continue;
       }
 
+      const started = performance.now();
       const result = plan.threadID
         ? await this.relay.reply(plan.threadID, plan.body, message.submissionID,
           plan.replyMessageID ?? undefined, plan.artifactLinks)
@@ -157,6 +161,7 @@ export class Bridge
       this.store.recordSubmission(message, result);
       this.logger.info('/relay/message/submitted', {
         native_message_id: message.messageID, relay_message_id: result.messageId, relay_thread_id: result.threadId,
+        elapsed_ms: Math.round(performance.now() - started),
       });
     }
   }
@@ -178,7 +183,7 @@ export class Bridge
     if (!route.active || route.recipientSessionID !== this.binding.recipientSessionID)
     {
       this.store.blockOutbound(message);
-      this.logger.info('/native/reply/blocked', {
+      this.logger.warning('/native/reply/blocked', {
         relay_message_id: message.id, relay_thread_id: message.threadId, reason: 'former_assistant',
       });
       return;
@@ -195,7 +200,7 @@ export class Bridge
     if (!permitted)
     {
       this.store.blockOutbound(message);
-      this.logger.info('/native/reply/blocked', { relay_message_id: message.id, relay_thread_id: message.threadId });
+      this.logger.warning('/native/reply/blocked', { relay_message_id: message.id, relay_thread_id: message.threadId });
       return;
     }
 
@@ -205,6 +210,7 @@ export class Bridge
     }
 
     const body = [message.body, ...message.artifactLinks].join('\n');
+    const started = performance.now();
     const nativeID = await this.backend.send(conversationID, body);
 
     if (!nativeID)
@@ -221,6 +227,7 @@ export class Bridge
 
     this.logger.info('/native/message/delivered', {
       native_message_id: nativeID, relay_message_id: message.id, relay_thread_id: message.threadId,
+      elapsed_ms: Math.round(performance.now() - started),
     });
   }
 

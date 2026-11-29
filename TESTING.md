@@ -21,6 +21,7 @@ Use real SQLite databases in temporary directories for automated tests. Controll
 | Content | Text and valid public sticker artifact links reach Relay; private media type notices are accurate. |
 | Group access and activation | Disabled is the default; a current member of an allowed group can mention the assistant, receive an original-group reply and quote it after restart. Two-member groups accept ordinary messages; larger groups forward native mentions, @All and valid assistant quotes. Ambient chatter and invalid quotes stay local unless a positive natural-conversation decision addresses the assistant. |
 | Stable group identity | Validate the joined-group directory, matching group ID, actual member map and account/sender membership even with a conflicting chat-type label. Ordinary member changes preserve Group ID, settings, active thread, quotes and delayed replies. The Bridge stops sending after it leaves the group. |
+| Operator diagnostics | Verify readable interactive-style and JSON service logs, timestamps, severity filtering, message correlation and omission of raw external exceptions and credentials. Verify standalone packaging includes the logger. |
 | Process locking | A real child process holds the OS lock; a competing process is rejected. After forced termination a new process acquires the existing lock file. |
 
 ## Assistant cutover and group activation

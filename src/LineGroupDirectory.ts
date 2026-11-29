@@ -51,7 +51,7 @@ export class LineGroupDirectory
       return undefined;
     }
 
-    this.logger.info('/group/roster/verified', { chat_type: type, member_count: memberIDs.length });
+    this.logger.debug('/group/roster/verified', { chat_type: type, member_count: memberIDs.length });
 
     return {
       id: chat.chatMid, name: (chat.chatName || chat.chatMid).replace(/[\p{Cc}\p{Cf}]/gu, ''),

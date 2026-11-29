@@ -319,7 +319,7 @@ class Application
 
           stop();
         });
-        console.log('Bridge running:', config.canonical);
+        Application.logger.info('/service/started', { bridge_address: config.canonical });
 
         while (!stopped)
         {
