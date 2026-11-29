@@ -58,6 +58,10 @@ Each private or group message carries its sender's native ID and available displ
 
 Relay history is available to authorized participants. The receiving AI platform manages its own native conversation context; verify context and tool-permission isolation across users and groups before sensitive business use.
 
+## Integration milestone
+
+The [v0.1.13 LINE pilot](https://github.com/company-notes/nuwa-agent-relay-bridge/releases/tag/v0.1.13) establishes the baseline for ordinary group conversation with a designated Rakazo assistant on an ARM64 Jetson Nano. Live acceptance demonstrates copied textual addressing, sender display-name recognition, selective natural activation, dialogue context, same-thread continuity and visible replies in the original group. This is a controlled integration milestone, not a claim of unrestricted production readiness. See the [milestone and remaining acceptance scope](docs/Handoff.md#operational-and-context-acceptance) and [live acceptance evidence](https://github.com/company-notes/nuwa-agent-relay-bridge/pull/16#issuecomment-7248933833).
+
 ## Deployment and documentation
 
 The first backend is [LINEJS](https://github.com/evex-dev/linejs), an unofficial LINE protocol library for ordinary accounts. Use a controlled, authorized account and evaluate LINE terms and protocol compatibility. The shared backend interface allows other messaging systems and an official LINE Messaging API adapter to be added independently.
